@@ -722,6 +722,78 @@ tombstones = client.list_file_tombstones("attachments", params={"limit": 20})
 
 `update_files_policy` takes a `FilesPolicyBody` or a mapping and replaces the policy: an omitted field takes its default. `version` is `None` while the collection runs on the default policy.
 
+## Tenant Signing Keys
+
+A tenant signing key is the public key your backend signs [tenant tokens](authentication.md#tenant-tokens) with. It sets the most a token can reach.
+
+```python
+key = client.create_tenant_signing_key(
+    parent_key="dw2qC5qRwxuZ",
+    anchor_collections=["a8Lq3vNm2xKp"],
+    shared_read=["r4Tn7wQe1zBc"],
+    apis={"support": ["read"]},
+    public_key=pair.public_key,   # or generate=True: the answer carries private_key once
+    max_ttl_seconds=900,
+)
+
+client.list_tenant_signing_keys(parent_key="dw2qC5qRwxuZ")
+client.update_tenant_signing_key(key.kid, description="Support portal", limits={"rpm_per_subject": 300})
+client.update_tenant_signing_key(key.kid, not_before="now")  # refuse every token issued before
+client.add_tenant_token_revocation(key.kid, sub="user-4821")
+client.delete_tenant_signing_key(key.kid)
+
+limits = client.get_tenant_limits()
+client.update_tenant_limits(rpm_per_subject=300, rpm_per_anchor=1200)  # PUT: all three fields
+```
+
+| Call | What it does |
+|---|---|
+| `list_tenant_signing_keys` / `create_tenant_signing_key` / `get_tenant_signing_key` | Signing keys of the environment, revoked ones included |
+| `update_tenant_signing_key` | Label, per-key limits, or the `not_before` cutoff |
+| `delete_tenant_signing_key` | Revoke the key |
+| `add_tenant_token_revocation` | Refuse one token (`jti`) or one end user's tokens (`sub`, optional `before`) |
+| `get_tenant_limits` / `update_tenant_limits` | Per-user and per-owner rate limits for tenant tokens |
+
+`private_key` of `TenantSigningKeyCreated` is a credential: `repr()` leaves it out, and it should stay out of logs.
+
+## Guardrails
+
+A collection's guardrails policy, held revisions and the review of untrusted content.
+
+```python
+from foxnose_sdk import GuardrailsPolicyBody
+
+client.update_guardrails_policy(
+    "tickets",
+    GuardrailsPolicyBody(mode="screened", overrides={"prompt_attack": "block"}),
+)
+
+held = client.list_held_revisions("tickets", status="needs_review")
+for entry in held.results:
+    print(entry.resource_key, entry.verdict, [w.text for w in entry.why])
+
+client.release_held_revision("tickets", entry.resource_key, entry.revision_key)
+client.reject_held_revision("tickets", entry.resource_key, entry.revision_key, reason="Prompt text")
+client.rescreen_held_revisions("tickets", [(entry.resource_key, entry.revision_key)])
+
+queue = client.list_guardrails_review_queue(kind="needs_review")
+client.mark_resource_reviewed("tickets", "refund-4821")
+```
+
+| Call | What it does |
+|---|---|
+| `get_guardrails_policy` / `update_guardrails_policy` | The collection's policy. Only the fields that are set are sent; a `mode` left out keeps the current mode. Unknown fields are refused |
+| `list_held_revisions` | Retained held revisions, by `status` |
+| `release_held_revision` / `reject_held_revision` | Decide on one held revision |
+| `reject_held_revisions` / `rescreen_held_revisions` | Up to 50 at once; each item reports its own outcome |
+| `get_guardrails_usage` | Review backlog and this hour's screening budget |
+| `list_guardrails_review_queue` | Everything waiting for a person in the environment (`held` or `needs_review`) |
+| `get_revision_guardrails` | The team view of a revision: provenance, findings, review state |
+| `mark_resource_reviewed` | Vouch for a record's published content |
+| `get_guardrails_catalog` | The wording of findings, states and writers |
+
+Records and revisions carry their trust summary in `guardrails` (a dict); `guardrails_summary` reads it as a typed model. The record list takes `params={"guardrails": "needs_review"}` (or `untrusted`, `suspicious`, `held`).
+
 ## Webhooks
 
 An endpoint is a URL that receives a signed `POST` when a subscribed event happens in the environment. The calls need the `webhooks` permission: `read` to list and read, `create`, `update` for every action on an endpoint, `delete`.

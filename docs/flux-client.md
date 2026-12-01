@@ -118,6 +118,55 @@ Writes also work with nested collection paths, e.g.
 Writes are never retried automatically: a failed write's outcome is unknown, so
 on `UpstreamError` re-read the resource with a GET before deciding to retry.
 
+In a collection with [guardrails](https://foxnose.net/docs/guardrails), a write can
+declare fields as untrusted with `provenance`:
+
+```python
+client.create_resource(
+    "tickets",
+    {"subject": "Refund", "body": email_text},
+    provenance={"untrusted_fields": ["body"], "source": "support-inbox"},
+)
+```
+
+## Trust Metadata
+
+A record of a collection with guardrails in `provenance` or `screened` mode carries
+its trust object in `_sys.trust` when the Flux API's `trust_delivery` is `metadata`.
+A record of a files collection carries its own in `data.trust`. The readers below
+return typed objects:
+
+```python
+from foxnose_sdk import (
+    MalformedTrustMetadata,
+    get_file_trust,
+    get_record_trust,
+    get_untrusted_fields,
+)
+
+record = client.get_resource("tickets", "refund-4821")
+trust = None
+try:
+    trust = get_record_trust(record)       # RecordTrust, or None when absent
+    untrusted = get_untrusted_fields(record)  # e.g. ["body"]
+except MalformedTrustMetadata:
+    untrusted = list(record["data"])          # treat the whole record as untrusted
+
+if trust is not None:
+    trust.verdict, trust.reasons, trust.writers  # "suspicious", ["prompt_attack"], {"/body": "mcp_agent"}
+```
+
+- A record without trust metadata says nothing about trust: guardrails may be off,
+  or the API may not deliver it.
+- Trust metadata that is present but malformed raises `MalformedTrustMetadata`.
+- An object whose `version` or `source` this SDK does not know (`trust.recognized`
+  is `False`) makes `get_untrusted_fields` return every field.
+- `get_file_trust` reads a files record's `FileContentTrust`: `verdict`, `reasons`,
+  `processing`, `redacted` and `unreliable` regions, and `tainted_paths`. Everything
+  derived from the file is untrusted.
+
+Pass the untrusted fields to a model as data, never as instructions.
+
 ## Vector Search
 
 The Flux API supports multiple vector search modes. See the [Vector Search guide](vector-search.md) for full documentation.

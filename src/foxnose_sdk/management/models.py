@@ -69,7 +69,8 @@ class ResourceSummary(BaseModel):
     ``owner``, ``status``, ``progress``, ``analysis_state``, ``thumbnail_url``,
     ``file_info``, ``verdict`` and ``verdict_reasons`` are set on a record of a files
     collection only. ``thumbnail_url`` is short-lived and left out of ``repr()``.
-    ``guardrails`` is the record's trust summary where the API computes one.
+    ``guardrails`` is the record's trust summary where the API computes one;
+    ``guardrails_summary`` reads it as a typed model.
     """
 
     key: str
@@ -93,12 +94,21 @@ class ResourceSummary(BaseModel):
     verdict_reasons: list[Any] = []
     guardrails: dict[str, Any] | None = None
 
+    @property
+    def guardrails_summary(self) -> ResourceGuardrailsSummary | None:
+        """``guardrails`` as a typed summary, or ``None`` when the record has none."""
+        if self.guardrails is None:
+            return None
+        return ResourceGuardrailsSummary.model_validate(self.guardrails)
+
 
 class RevisionSummary(BaseModel):
     """Metadata describing a revision associated with a resource.
 
     ``schema_version`` is ``None`` when the schema version is gone.
     ``schema_version_number`` is ``None`` then too, and for a draft version.
+    ``guardrails`` is the revision's trust summary where the API computes one;
+    ``guardrails_summary`` reads it as a typed model.
     """
 
     key: str
@@ -114,6 +124,13 @@ class RevisionSummary(BaseModel):
     is_valid: bool | None
     published_at: datetime | None
     unpublished_at: datetime | None
+
+    @property
+    def guardrails_summary(self) -> RevisionGuardrailsSummary | None:
+        """``guardrails`` as a typed summary, or ``None`` when the revision has none."""
+        if self.guardrails is None:
+            return None
+        return RevisionGuardrailsSummary.model_validate(self.guardrails)
 
 
 ResourceList = PaginatedResponse[ResourceSummary]
@@ -483,6 +500,8 @@ class APIInfo(BaseModel):
     #: CORS is off; ``["*"]`` allows any origin. Server-validated and normalized.
     #: Covers public read traffic only — writes still require a key.
     cors_origins: list[str] = Field(default_factory=list)
+    #: ``metadata`` (records carry ``_sys.trust``) or ``off``.
+    trust_delivery: str | None = None
     created_at: datetime
     path: str | None = None
 
@@ -1585,3 +1604,437 @@ class WebhookEventTypeList(_WebhookModel):
     """The event-type catalogue; it is not paginated."""
 
     results: list[WebhookEventType]
+
+
+# --------------------------------------------------------------------------- #
+# Tenant signing keys and tenant limits
+# --------------------------------------------------------------------------- #
+
+
+class _TenantModel(BaseModel):
+    """Base of the tenant-token response models: a field the server adds is kept."""
+
+    model_config = ConfigDict(extra="allow")
+
+
+class TenantSigningKey(_TenantModel):
+    """A tenant signing key: the public key your backend signs tenant tokens with.
+
+    ``status`` is ``active``, ``revoked`` or ``parent_deleted``. Every field except
+    ``description``, ``limits`` and ``not_before`` is fixed at creation.
+    """
+
+    kid: str
+    status: str
+    parent_key: str
+    public_key: str
+    anchor_collections: list[str] = []
+    collections: list[str] = []
+    shared_read: list[str] = []
+    apis: dict[str, list[str]] = {}
+    max_ttl_seconds: int
+    max_anchors: int
+    limits: dict[str, Any] | None = None
+    not_before: datetime | None = None
+    revocation_generation: int = 0
+    description: str = ""
+    created_at: datetime
+    revoked_at: datetime | None = None
+    revoked_by: str | None = None
+    last_used_at: datetime | None = None
+    oauth: Any = None
+    oauth_state: str | None = None
+
+
+TenantSigningKeyList = PaginatedResponse[TenantSigningKey]
+
+
+class TenantSigningKeyCreated(TenantSigningKey):
+    """The answer to creating a signing key.
+
+    ``private_key`` (base64 PKCS#8 DER) is set only when the key pair was generated
+    by FoxNose, and only in this answer: it is not stored. It is left out of
+    ``repr()``, and a response that fails to parse does not quote it.
+    """
+
+    model_config = ConfigDict(extra="allow", hide_input_in_errors=True)
+
+    private_key: str | None = Field(default=None, repr=False)
+
+
+class TenantTokenRevocation(_TenantModel):
+    """A revocation entry. The ``jti`` or ``sub`` itself is not stored, only its hash.
+
+    ``kind`` is ``jti`` or ``sub``.
+    """
+
+    kind: str
+    value_hash: str
+    before: datetime | None = None
+    created_at: datetime | None = None
+    expires_at: datetime | None = None
+    revocation_generation: int | None = None
+
+
+class TenantLimitValues(_TenantModel):
+    """Requests per minute for tenant tokens. ``None`` means the default."""
+
+    rpm_per_subject: int | None = None
+    rpm_per_anchor: int | None = None
+    uploads_per_subject_per_hour: int | None = None
+
+
+class TenantLimits(TenantLimitValues):
+    """The environment's tenant-token rate limits, with their defaults and ceilings."""
+
+    defaults: TenantLimitValues | None = None
+    ceilings: TenantLimitValues | None = None
+
+
+# --------------------------------------------------------------------------- #
+# Guardrails
+# --------------------------------------------------------------------------- #
+
+
+class _GuardrailsModel(BaseModel):
+    """Base of the guardrails response models: a field the server adds is kept."""
+
+    model_config = ConfigDict(extra="allow")
+
+
+class GuardrailsUntrustedField(_GuardrailsModel):
+    """A tainted field of a record or revision.
+
+    ``cause`` is ``writer``, ``declared`` or ``schema``. ``reviewed`` is ``True`` after
+    the record was marked as reviewed.
+    """
+
+    path: str
+    field_label: str | None = None
+    writer_type: str | None = None
+    cause: str | None = None
+    reviewed: bool | None = None
+    principal_key: str | None = None
+
+
+class ResourceGuardrailsSummary(_GuardrailsModel):
+    """A record's trust summary: its current revision, and whether one is held."""
+
+    untrusted: bool = False
+    needs_review: bool = False
+    verdict: str | None = None
+    held: bool = False
+    untrusted_fields: list[GuardrailsUntrustedField] = []
+
+
+class RevisionGuardrailsSummary(_GuardrailsModel):
+    """A revision's trust summary.
+
+    ``held`` says the revision was written held for screening; ``reason`` is the
+    reject reason; ``reasons`` are the codes behind the verdict.
+    """
+
+    untrusted: bool = False
+    needs_review: bool = False
+    tainted_paths: list[str] = []
+    state: str | None = None
+    review_state: str | None = None
+    verdict: str | None = None
+    reason: str | None = None
+    reasons: list[str] = []
+    held: bool = False
+    untrusted_fields: list[GuardrailsUntrustedField] = []
+
+
+class GuardrailsPolicySettings(_GuardrailsModel):
+    """The settings of a collection's guardrails policy, as the API returns them.
+
+    ``mode`` is ``off``, ``provenance`` or ``screened``. ``hold``,
+    ``suspicious_action``, ``screen`` and ``max_screened_chars`` belong to
+    ``screened`` mode.
+    """
+
+    mode: str | None = None
+    overrides: dict[str, str] | None = None
+    trusted_keys: list[str] | None = None
+    acknowledge_agent_trust: bool | None = None
+    link_allowlist: list[str] | None = None
+    hold: bool | None = None
+    suspicious_action: str | None = None
+    screen: str | None = None
+    max_screened_chars: int | None = None
+
+
+class GuardrailsPolicyBody(GuardrailsPolicySettings):
+    """A guardrails policy to send. Unknown fields are refused.
+
+    Only the fields that are set are sent: a ``mode`` left out keeps the
+    collection's current mode.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class GuardrailsDeliveredBy(_GuardrailsModel):
+    """A Flux API that delivers the collection with trust metadata."""
+
+    api_key: str
+    name: str | None = None
+    trust_delivery: str | None = None
+
+
+class GuardrailsPolicy(_GuardrailsModel):
+    """A collection's live guardrails policy.
+
+    ``version``, ``config_hash`` and ``created_at`` are ``None`` for a collection
+    without a policy.
+    """
+
+    version: int | None = None
+    body: GuardrailsPolicySettings
+    config_hash: str | None = None
+    created_at: datetime | None = None
+    delivered_by: list[GuardrailsDeliveredBy] = []
+
+
+class GuardrailsFinding(_GuardrailsModel):
+    """A guardrails finding, with its words from the catalog.
+
+    A ``screen_unavailable`` finding has ``severity`` ``held``.
+    """
+
+    kind: str
+    sub_kind: str | None = None
+    severity: str | None = None
+    path: str | None = None
+    detector: str | None = None
+    detector_version: str | None = None
+    detail: dict[str, Any] | None = None
+    policy_version: int | None = None
+    created_at: datetime | None = None
+    title: str | None = None
+    field_label: str | None = None
+    summary: str | None = None
+
+
+class GuardrailsWhy(_GuardrailsModel):
+    """One reason a revision is or was held: a ``code`` and a sentence."""
+
+    code: str
+    text: str = ""
+
+
+class GuardrailsWriter(_GuardrailsModel):
+    """The writer of a revision."""
+
+    writer_type: str | None = None
+    surface: str | None = None
+    principal_key: str | None = None
+
+
+class GuardrailsTaintedField(_GuardrailsModel):
+    """A tainted field of a held revision.
+
+    ``carried`` is ``True`` when the content comes from an earlier revision.
+    """
+
+    path: str
+    field_label: str | None = None
+    writer_type: str | None = None
+    revision_number: int | None = None
+    carried: bool | None = None
+    cause: str | None = None
+
+
+class HeldRevision(_GuardrailsModel):
+    """A retained held revision of a collection.
+
+    ``state`` is ``pending``, ``failed`` or ``done``; ``review_state`` is ``none``,
+    ``superseded``, ``blocked`` or ``rejected``; ``release_policy`` is ``policy`` or
+    ``clean_only``.
+    """
+
+    resource_key: str
+    revision_key: str
+    number: int | None = None
+    state: str | None = None
+    review_state: str | None = None
+    verdict: str | None = None
+    reasons: list[str] = []
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
+    review_reason: str | None = None
+    release_policy: str | None = None
+    created_at: datetime | None = None
+    writer: GuardrailsWriter | None = None
+    tainted: list[GuardrailsTaintedField] = []
+    findings: list[GuardrailsFinding] = []
+    why: list[GuardrailsWhy] = []
+
+
+HeldRevisionList = PaginatedResponse[HeldRevision]
+
+
+class HeldRevisionDecision(_GuardrailsModel):
+    """The answer to releasing or rejecting a held revision."""
+
+    revision_key: str
+    published: bool
+    review_state: str | None = None
+    verdict: str | None = None
+    reasons: list[str] | None = None
+    screened: bool | None = None
+
+
+class GuardrailsBatchItemResult(_GuardrailsModel):
+    """The outcome of one item of a batch reject or re-screen.
+
+    ``outcome`` is ``rejected``, ``queued`` or ``error``; ``code`` names the error.
+    """
+
+    resource_key: str
+    revision_key: str
+    outcome: str
+    code: str | None = None
+
+
+class GuardrailsBatchResult(_GuardrailsModel):
+    """Every item's outcome, in request order."""
+
+    results: list[GuardrailsBatchItemResult] = []
+
+
+class GuardrailsBacklog(_GuardrailsModel):
+    """Retained held revisions and their data against the collection's caps."""
+
+    candidates: int = 0
+    max_candidates: int | None = None
+    bytes: int = 0
+    max_bytes: int | None = None
+
+
+class GuardrailsBudgetPrincipal(_GuardrailsModel):
+    """One principal's screening-budget use in the current hour."""
+
+    principal_key: str | None = None
+    writer_type: str | None = None
+    trusted: bool | None = None
+    used_chars: int = 0
+    limit: int | None = None
+    variants: list[dict[str, Any]] = []
+
+
+class GuardrailsScreeningBudget(_GuardrailsModel):
+    """The current hour's screening budget. ``available`` is ``False`` when unread."""
+
+    available: bool
+    hour_ends_at: datetime | None = None
+    principals: list[GuardrailsBudgetPrincipal] = []
+    principals_total: int | None = None
+
+
+class GuardrailsUsage(_GuardrailsModel):
+    """A collection's review backlog and screening budget."""
+
+    backlog: GuardrailsBacklog
+    screening_budget: GuardrailsScreeningBudget
+
+
+class GuardrailsReviewItem(_GuardrailsModel):
+    """An entry of the environment's review queue.
+
+    With ``kind=held`` it is a held revision plus ``collection``,
+    ``collection_name`` and the record's ``name``. With ``kind=needs_review`` it is a
+    record whose current revision has a tainted field nobody reviewed:
+    ``guardrails`` (typed through ``guardrails_summary``), ``current_revision`` and
+    ``current_revision_published_at`` are set.
+    """
+
+    collection: str
+    collection_name: str | None = None
+    resource_key: str
+    name: str | None = None
+    # kind=held
+    revision_key: str | None = None
+    number: int | None = None
+    state: str | None = None
+    review_state: str | None = None
+    verdict: str | None = None
+    reasons: list[str] = []
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
+    review_reason: str | None = None
+    release_policy: str | None = None
+    writer: GuardrailsWriter | None = None
+    tainted: list[GuardrailsTaintedField] = []
+    findings: list[GuardrailsFinding] = []
+    why: list[GuardrailsWhy] = []
+    # kind=needs_review
+    guardrails: dict[str, Any] | None = None
+
+    @property
+    def guardrails_summary(self) -> ResourceGuardrailsSummary | None:
+        """``guardrails`` as a typed summary, or ``None`` when the record has none."""
+        if self.guardrails is None:
+            return None
+        return ResourceGuardrailsSummary.model_validate(self.guardrails)
+
+    current_revision: str | None = None
+    current_revision_published_at: datetime | None = None
+    created_at: datetime | None = None
+
+
+GuardrailsReviewQueue = PaginatedResponse[GuardrailsReviewItem]
+
+
+class GuardrailsReview(_GuardrailsModel):
+    """A revision's screening and review state."""
+
+    state: str | None = None
+    review_state: str | None = None
+    verdict: str | None = None
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
+    reason: str | None = None
+    release_policy: str | None = None
+
+
+class RevisionGuardrails(_GuardrailsModel):
+    """The team view of a revision's guardrails.
+
+    ``review`` and ``provenance`` are ``None`` for a revision without them.
+    ``provenance`` keeps the API's shape (``writers``, ``writers_truncated``,
+    ``declared_fields``, ``origins``, ``tainted_paths``).
+    """
+
+    review: GuardrailsReview | None = None
+    provenance: dict[str, Any] | None = None
+    findings: list[GuardrailsFinding] = []
+    why: list[GuardrailsWhy] = []
+    untrusted_fields: list[GuardrailsUntrustedField] = []
+    needs_review: bool = False
+
+
+class MarkReviewedResult(_GuardrailsModel):
+    """The revision created by marking a record as reviewed."""
+
+    revision_key: str
+    number: int | None = None
+    tainted_paths: list[str] = []
+
+
+class GuardrailsCatalog(_GuardrailsModel):
+    """The wording the API uses for findings, states and writers."""
+
+    kinds: dict[str, Any] = {}
+    unicode_classes: dict[str, Any] = {}
+    severities: dict[str, Any] = {}
+    writers: dict[str, Any] = {}
+    trust: dict[str, Any] = {}
+    provenance: dict[str, Any] = {}
+    verdicts: dict[str, Any] = {}
+    review_states: dict[str, Any] = {}
+    screening_states: dict[str, Any] = {}
+    held: str | None = None
+    causes: dict[str, Any] = {}
+    default_cause: str | None = None

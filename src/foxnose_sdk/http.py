@@ -183,10 +183,15 @@ class HttpTransport:
         allow_retries: bool = True,
     ) -> httpx.Response | asyncio.Future[httpx.Response]:
         async def async_loop() -> httpx.Response:
+            replayed = False
             for attempt in range(1, self._retry.attempts + 1):
                 request = builder()
                 try:
                     response = await client.send(request)
+                    if not replayed and self._refresh_auth_after(response):
+                        replayed = True
+                        await response.aclose()
+                        response = await client.send(builder())
                 except httpx.RequestError as exc:
                     if not allow_retries:
                         raise FoxnoseTransportError(str(exc)) from exc
@@ -211,10 +216,15 @@ class HttpTransport:
             raise AssertionError("unreachable")  # pragma: no cover
 
         def sync_loop() -> httpx.Response:
+            replayed = False
             for attempt in range(1, self._retry.attempts + 1):
                 request = builder()
                 try:
                     response = client.send(request)  # type: ignore[arg-type]
+                    if not replayed and self._refresh_auth_after(response):
+                        replayed = True
+                        response.close()
+                        response = client.send(builder())  # type: ignore[arg-type]
                 except httpx.RequestError as exc:
                     if not allow_retries:
                         raise FoxnoseTransportError(str(exc)) from exc
@@ -239,6 +249,20 @@ class HttpTransport:
             raise AssertionError("unreachable")  # pragma: no cover
 
         return async_loop() if is_async else sync_loop()
+
+    def _refresh_auth_after(self, response: httpx.Response) -> bool:
+        """Whether the auth strategy wants a ``401`` sent once more with new credentials.
+
+        A strategy opts in with ``refresh_after_unauthorized(response) -> bool``, as
+        :class:`~foxnose_sdk.tenant_tokens.TenantTokenAuth` does. The request is sent
+        again once per call, outside the ordinary retries and also when they are off:
+        Flux authenticates before it processes a request, so a refused write was not
+        applied.
+        """
+        if response.status_code != 401:
+            return False
+        hook = getattr(self._auth, "refresh_after_unauthorized", None)
+        return bool(hook(response)) if callable(hook) else False
 
     def _handle_transport_error(self, exc: httpx.RequestError, attempt: int) -> float:
         if attempt >= self._retry.attempts:

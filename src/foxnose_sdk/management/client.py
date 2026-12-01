@@ -84,6 +84,21 @@ from .models import (
     WebhookSecret,
     WebhookSecretRotation,
     WebhookTestEvent,
+    GuardrailsBatchResult,
+    GuardrailsCatalog,
+    GuardrailsPolicy,
+    GuardrailsPolicyBody,
+    GuardrailsReviewQueue,
+    GuardrailsUsage,
+    HeldRevisionDecision,
+    HeldRevisionList,
+    MarkReviewedResult,
+    RevisionGuardrails,
+    TenantLimits,
+    TenantSigningKey,
+    TenantSigningKeyCreated,
+    TenantSigningKeyList,
+    TenantTokenRevocation,
 )
 
 
@@ -224,6 +239,132 @@ FluxAPIKeyRef = Union[str, FluxAPIKeySummary]
 APIRef = Union[str, APIInfo]
 
 
+_UNSET: Any = object()
+
+
+def _signing_key_body(
+    *,
+    parent_key: FluxAPIKeyRef,
+    anchor_collections: Sequence[CollectionRef],
+    apis: Mapping[str, Sequence[str]],
+    public_key: str | None,
+    generate: bool,
+    collections: Sequence[CollectionRef] | None,
+    shared_read: Sequence[CollectionRef] | None,
+    max_ttl_seconds: int | None,
+    max_anchors: int | None,
+    limits: Mapping[str, Any] | None,
+    description: str | None,
+) -> dict[str, Any]:
+    """Build the body of a signing-key create, leaving out what was not given."""
+    if (public_key is None) == (not generate):
+        raise ValueError("Pass exactly one of public_key and generate=True")
+    body: dict[str, Any] = {
+        "parent_key": _resolve_key(parent_key),
+        "anchor_collections": [_resolve_key(c) for c in anchor_collections],
+        "apis": {prefix: list(actions) for prefix, actions in apis.items()},
+    }
+    if public_key is not None:
+        body["public_key"] = public_key
+    else:
+        body["generate"] = True
+    if collections is not None:
+        body["collections"] = [_resolve_key(c) for c in collections]
+    if shared_read is not None:
+        body["shared_read"] = [_resolve_key(c) for c in shared_read]
+    if max_ttl_seconds is not None:
+        body["max_ttl_seconds"] = max_ttl_seconds
+    if max_anchors is not None:
+        body["max_anchors"] = max_anchors
+    if limits is not None:
+        body["limits"] = dict(limits)
+    if description is not None:
+        body["description"] = description
+    return body
+
+
+def _cutoff(value: datetime | str, name: str) -> str:
+    """A cutoff time: ``"now"``, an ISO 8601 string, or a timezone-aware datetime."""
+    if isinstance(value, datetime):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError(f"{name} must be timezone-aware")
+        return value.isoformat()
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be a datetime or a string")
+    return value
+
+
+def _signing_key_patch_body(
+    *, description: Any, limits: Any, not_before: Any
+) -> dict[str, Any]:
+    body: dict[str, Any] = {}
+    if description is not _UNSET:
+        body["description"] = description
+    if limits is not _UNSET:
+        body["limits"] = None if limits is None else dict(limits)
+    if not_before is not _UNSET:
+        body["not_before"] = _cutoff(not_before, "not_before")
+    if not body:
+        raise ValueError("Pass at least one of description, limits and not_before")
+    return body
+
+
+def _revocation_body(
+    *, jti: str | None, sub: str | None, before: datetime | str | None
+) -> dict[str, Any]:
+    if (jti is None) == (sub is None):
+        raise ValueError("Pass exactly one of jti and sub")
+    if jti is not None:
+        if before is not None:
+            raise ValueError("before applies to a sub revocation only")
+        return {"jti": jti}
+    body: dict[str, Any] = {"sub": sub}
+    if before is not None:
+        if isinstance(before, str) and before.strip().lower() == "now":
+            raise ValueError(
+                "before must be a time; leave it out for 60 seconds from now"
+            )
+        body["before"] = _cutoff(before, "before")
+    return body
+
+
+def _guardrails_policy_body(payload: GuardrailsPolicyBody | Mapping[str, Any]) -> Any:
+    """Send only what was set: a ``mode`` left out keeps the collection's mode.
+
+    A mapping is checked like the model: an unknown field raises ``ValidationError``.
+    """
+    if not isinstance(payload, GuardrailsPolicyBody):
+        payload = GuardrailsPolicyBody.model_validate(dict(payload))
+    return payload.model_dump(exclude_unset=True)
+
+
+HeldRevisionRef = Union[tuple[Any, Any], Mapping[str, Any]]
+
+
+def _held_items(items: Sequence[HeldRevisionRef]) -> list[dict[str, str]]:
+    """``(resource, revision)`` pairs or ``{"resource_key", "revision_key"}`` mappings."""
+    result: list[dict[str, str]] = []
+    for item in items:
+        if isinstance(item, Mapping):
+            resource, revision = item["resource_key"], item["revision_key"]
+        else:
+            resource, revision = item
+        pair = {
+            "resource_key": _resolve_key(resource),
+            "revision_key": _resolve_key(revision),
+        }
+        if pair in result:
+            raise ValueError("Each held revision may appear once")
+        result.append(pair)
+    if not 1 <= len(result) <= 50:
+        raise ValueError("Pass 1 to 50 held revisions")
+    return result
+
+
+def _reject_body(reason: str | None) -> dict[str, Any] | None:
+    return None if reason is None else {"reason": reason}
+
+
 class _ManagementPathsMixin:
     """Mixin providing URL path helpers for Management API clients."""
 
@@ -333,6 +474,35 @@ class _ManagementPathsMixin:
 
     def _files_review_root(self) -> str:
         return f"/v1/{self.environment_key}/files/review"
+
+    # Tenant token paths
+    def _tenant_signing_keys_root(self) -> str:
+        return f"/v1/{self.environment_key}/tenant-signing-keys"
+
+    def _tenant_signing_key_root(self, kid: str) -> str:
+        return f"{self._tenant_signing_keys_root()}/{quote(kid, safe='')}"
+
+    def _tenant_limits_root(self) -> str:
+        return f"/v1/{self.environment_key}/tenant-limits"
+
+    # Guardrails paths
+    def _guardrails_policy_root(self, collection_key: str) -> str:
+        return f"{self._collection_root(collection_key)}/guardrails-policy"
+
+    def _guardrails_held_root(self, collection_key: str) -> str:
+        return f"{self._collection_root(collection_key)}/guardrails/held"
+
+    def _guardrails_usage_root(self, collection_key: str) -> str:
+        return f"{self._collection_root(collection_key)}/guardrails/usage"
+
+    def _revision_guardrails_root(
+        self, collection_key: str, resource_key: str, revision_key: str
+    ) -> str:
+        resource = self._resource_guardrails_root(collection_key, resource_key)
+        return f"{resource[: -len('/guardrails')]}/revisions/{revision_key}/guardrails"
+
+    def _resource_guardrails_root(self, collection_key: str, resource_key: str) -> str:
+        return f"{self._collection_root(collection_key)}/resources/{resource_key}/guardrails"
 
     def _my_permissions_root(self) -> str:
         return f"/v1/{self.environment_key}/permissions/me"
@@ -3666,6 +3836,446 @@ class ManagementClient(_ManagementPathsMixin):
         data = self.request("GET", f"{self._webhooks_root()}/event-types/")
         return WebhookEventTypeList.model_validate(data)
 
+    # ------------------------------------------------------------------ #
+    # Tenant signing keys and tenant limits
+    # ------------------------------------------------------------------ #
+
+    def list_tenant_signing_keys(
+        self,
+        *,
+        parent_key: FluxAPIKeyRef | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> TenantSigningKeyList:
+        """List the environment's tenant signing keys, revoked ones included, oldest first.
+
+        Keys the caller cannot read are left out.
+
+        Args:
+            parent_key: Only keys with this parent Flux API key.
+            params: Optional ``limit`` and ``offset``.
+        """
+        query = dict(params or {})
+        if parent_key is not None:
+            query["parent_key"] = _resolve_key(parent_key)
+        data = self.request(
+            "GET", f"{self._tenant_signing_keys_root()}/", params=query or None
+        )
+        return TenantSigningKeyList.model_validate(data)
+
+    def create_tenant_signing_key(
+        self,
+        *,
+        parent_key: FluxAPIKeyRef,
+        anchor_collections: Sequence[CollectionRef],
+        apis: Mapping[str, Sequence[str]],
+        public_key: str | None = None,
+        generate: bool = False,
+        collections: Sequence[CollectionRef] | None = None,
+        shared_read: Sequence[CollectionRef] | None = None,
+        max_ttl_seconds: int | None = None,
+        max_anchors: int | None = None,
+        limits: Mapping[str, Any] | None = None,
+        description: str | None = None,
+    ) -> TenantSigningKeyCreated:
+        """Register a tenant signing key, or have FoxNose generate the key pair.
+
+        Pass exactly one of ``public_key`` and ``generate=True``. With ``generate`` the
+        answer carries ``private_key`` once; it is not stored. To keep the private key
+        on your side only, make the pair with
+        :func:`~foxnose_sdk.tenant_tokens.generate_tenant_signing_key` and pass its
+        ``public_key``.
+
+        Args:
+            parent_key: The parent Flux API key. A token never has more access than
+                this key's role.
+            anchor_collections: Owner collections (keys, not aliases), 1 to 100.
+            apis: Actions per Flux API prefix, such as ``{"support": ["read"]}``.
+            public_key: A P-256 public key, base64 SPKI DER or a base64 compressed point.
+            generate: Generate the key pair.
+            collections: Collections a token can reach under its anchors. Default: the
+                anchor collections and every strict-reference collection below them.
+            shared_read: Collections without an owner that tokens read whole.
+            max_ttl_seconds: Longest token lifetime, 60 to 86400 (900 by default).
+            max_anchors: Most anchors per token, 1 to 10 (1 by default).
+            limits: ``{"rpm_per_subject": n, "uploads_per_subject_per_hour": n}``.
+            description: A label, at most 255 characters.
+
+        Raises:
+            ValueError: Neither or both of ``public_key`` and ``generate``.
+        """
+        body = _signing_key_body(
+            parent_key=parent_key,
+            anchor_collections=anchor_collections,
+            apis=apis,
+            public_key=public_key,
+            generate=generate,
+            collections=collections,
+            shared_read=shared_read,
+            max_ttl_seconds=max_ttl_seconds,
+            max_anchors=max_anchors,
+            limits=limits,
+            description=description,
+        )
+        data = self._transport.request(
+            "POST",
+            f"{self._tenant_signing_keys_root()}/",
+            json_body=body,
+            allow_retries=False,
+        )
+        return TenantSigningKeyCreated.model_validate(data)
+
+    def get_tenant_signing_key(self, kid: str) -> TenantSigningKey:
+        """Read one tenant signing key.
+
+        Args:
+            kid: The signing key id, ``tsk_…``.
+        """
+        data = self.request("GET", f"{self._tenant_signing_key_root(kid)}/")
+        return TenantSigningKey.model_validate(data)
+
+    def update_tenant_signing_key(
+        self,
+        kid: str,
+        *,
+        description: str = _UNSET,
+        limits: Mapping[str, Any] | None = _UNSET,
+        not_before: datetime | str = _UNSET,
+    ) -> TenantSigningKey:
+        """Change a signing key's label, per-key limits or cutoff for older tokens.
+
+        Pass at least one argument.
+
+        Args:
+            description: A label, at most 255 characters.
+            limits: Per-key limits, or ``None`` to clear them.
+            not_before: ``"now"`` (60 seconds from now), or a time at least 60 seconds
+                ahead as a timezone-aware ``datetime`` or an ISO 8601 string with an
+                offset. Tokens with ``iat`` before it are refused. It only moves forward.
+        """
+        body = _signing_key_patch_body(
+            description=description, limits=limits, not_before=not_before
+        )
+        data = self.request(
+            "PATCH", f"{self._tenant_signing_key_root(kid)}/", json_body=body
+        )
+        return TenantSigningKey.model_validate(data)
+
+    def delete_tenant_signing_key(self, kid: str) -> None:
+        """Revoke a signing key. Repeating the call also succeeds.
+
+        Flux may accept the key's tokens for up to about 60 seconds more.
+
+        Args:
+            kid: The signing key id.
+        """
+        self.request(
+            "DELETE", f"{self._tenant_signing_key_root(kid)}/", parse_json=False
+        )
+
+    def add_tenant_token_revocation(
+        self,
+        kid: str,
+        *,
+        jti: str | None = None,
+        sub: str | None = None,
+        before: datetime | str | None = None,
+    ) -> TenantTokenRevocation:
+        """Refuse one token (``jti``) or one end user's tokens (``sub``).
+
+        Pass exactly one of ``jti`` and ``sub``. Neither value is stored, only its hash.
+
+        Args:
+            kid: The signing key id.
+            jti: The token's ``jti``.
+            sub: The end user's ``sub``. Their tokens with ``iat`` at or before
+                ``before`` are refused.
+            before: With ``sub`` only: a time at least 60 seconds ahead
+                (60 seconds from now by default).
+        """
+        body = _revocation_body(jti=jti, sub=sub, before=before)
+        data = self._transport.request(
+            "POST",
+            f"{self._tenant_signing_key_root(kid)}/revocations/",
+            json_body=body,
+            allow_retries=False,
+        )
+        return TenantTokenRevocation.model_validate(data)
+
+    def get_tenant_limits(self) -> TenantLimits:
+        """Read the environment's tenant-token rate limits."""
+        data = self.request("GET", f"{self._tenant_limits_root()}/")
+        return TenantLimits.model_validate(data)
+
+    def update_tenant_limits(
+        self,
+        *,
+        rpm_per_subject: int | None = None,
+        rpm_per_anchor: int | None = None,
+        uploads_per_subject_per_hour: int | None = None,
+    ) -> TenantLimits:
+        """Replace the environment's tenant-token rate limits.
+
+        All three are sent: one left as ``None`` returns to its default.
+
+        Args:
+            rpm_per_subject: Requests per minute for one end user.
+            rpm_per_anchor: Requests per minute for one owner record.
+            uploads_per_subject_per_hour: Stored; tenant tokens cannot upload.
+        """
+        body = {
+            "rpm_per_subject": rpm_per_subject,
+            "rpm_per_anchor": rpm_per_anchor,
+            "uploads_per_subject_per_hour": uploads_per_subject_per_hour,
+        }
+        data = self.request("PUT", f"{self._tenant_limits_root()}/", json_body=body)
+        return TenantLimits.model_validate(data)
+
+    # ------------------------------------------------------------------ #
+    # Guardrails
+    # ------------------------------------------------------------------ #
+
+    def get_guardrails_policy(self, collection_key: CollectionRef) -> GuardrailsPolicy:
+        """Read a collection's guardrails policy.
+
+        A collection without a policy answers mode ``off`` with ``version`` ``None``.
+
+        Args:
+            collection_key: Key of the collection.
+        """
+        collection_key = _resolve_key(collection_key)
+        data = self.request("GET", f"{self._guardrails_policy_root(collection_key)}/")
+        return GuardrailsPolicy.model_validate(data)
+
+    def update_guardrails_policy(
+        self,
+        collection_key: CollectionRef,
+        payload: GuardrailsPolicyBody | Mapping[str, Any],
+    ) -> GuardrailsPolicy:
+        """Replace a collection's guardrails policy with a new version.
+
+        Only the fields that are set are sent; a ``mode`` left out keeps the
+        collection's mode. Sending the live body again creates no version.
+
+        Args:
+            collection_key: Key of the collection.
+            payload: The policy body.
+        """
+        collection_key = _resolve_key(collection_key)
+        data = self.request(
+            "PUT",
+            f"{self._guardrails_policy_root(collection_key)}/",
+            json_body=_guardrails_policy_body(payload),
+        )
+        return GuardrailsPolicy.model_validate(data)
+
+    def list_held_revisions(
+        self,
+        collection_key: CollectionRef,
+        *,
+        status: str | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> HeldRevisionList:
+        """List a collection's retained held revisions, newest first.
+
+        Args:
+            collection_key: Key of the collection.
+            status: ``needs_review``, ``screening``, ``blocked``, ``rejected`` or
+                ``superseded``.
+            params: Optional ``limit`` (at most 200) and ``offset``.
+        """
+        collection_key = _resolve_key(collection_key)
+        query = dict(params or {})
+        if status is not None:
+            query["status"] = status
+        data = self.request(
+            "GET",
+            f"{self._guardrails_held_root(collection_key)}/",
+            params=query or None,
+        )
+        return HeldRevisionList.model_validate(data)
+
+    def release_held_revision(
+        self,
+        collection_key: CollectionRef,
+        resource_key: ResourceRef,
+        revision_key: RevisionRef,
+    ) -> HeldRevisionDecision:
+        """Publish a held revision. It is re-evaluated under the live policy first.
+
+        Args:
+            collection_key: Key of the collection.
+            resource_key: Key of the record.
+            revision_key: Key of the held revision.
+        """
+        root = self._revision_guardrails_root(
+            _resolve_key(collection_key),
+            _resolve_key(resource_key),
+            _resolve_key(revision_key),
+        )
+        data = self._transport.request("POST", f"{root}/release/", allow_retries=False)
+        return HeldRevisionDecision.model_validate(data)
+
+    def reject_held_revision(
+        self,
+        collection_key: CollectionRef,
+        resource_key: ResourceRef,
+        revision_key: RevisionRef,
+        *,
+        reason: str | None = None,
+    ) -> HeldRevisionDecision:
+        """Reject a held revision; it is never published.
+
+        Args:
+            collection_key: Key of the collection.
+            resource_key: Key of the record.
+            revision_key: Key of the held revision.
+            reason: Why, at most 500 characters.
+        """
+        root = self._revision_guardrails_root(
+            _resolve_key(collection_key),
+            _resolve_key(resource_key),
+            _resolve_key(revision_key),
+        )
+        data = self._transport.request(
+            "POST",
+            f"{root}/reject/",
+            json_body=_reject_body(reason),
+            allow_retries=False,
+        )
+        return HeldRevisionDecision.model_validate(data)
+
+    def reject_held_revisions(
+        self,
+        collection_key: CollectionRef,
+        items: Sequence[HeldRevisionRef],
+        *,
+        reason: str | None = None,
+    ) -> GuardrailsBatchResult:
+        """Reject up to 50 held revisions. Each item succeeds or fails on its own.
+
+        Args:
+            collection_key: Key of the collection.
+            items: ``(resource_key, revision_key)`` pairs, or mappings with those keys.
+            reason: Why, at most 500 characters.
+        """
+        collection_key = _resolve_key(collection_key)
+        body: dict[str, Any] = {"items": _held_items(items)}
+        if reason is not None:
+            body["reason"] = reason
+        data = self._transport.request(
+            "POST",
+            f"{self._guardrails_held_root(collection_key)}/reject/",
+            json_body=body,
+            allow_retries=False,
+        )
+        return GuardrailsBatchResult.model_validate(data)
+
+    def rescreen_held_revisions(
+        self,
+        collection_key: CollectionRef,
+        items: Sequence[HeldRevisionRef],
+    ) -> GuardrailsBatchResult:
+        """Screen up to 50 held revisions again; each is published only if ``clean``.
+
+        Args:
+            collection_key: Key of the collection.
+            items: ``(resource_key, revision_key)`` pairs, or mappings with those keys.
+        """
+        collection_key = _resolve_key(collection_key)
+        data = self._transport.request(
+            "POST",
+            f"{self._guardrails_held_root(collection_key)}/rescreen/",
+            json_body={"items": _held_items(items)},
+            allow_retries=False,
+        )
+        return GuardrailsBatchResult.model_validate(data)
+
+    def get_guardrails_usage(self, collection_key: CollectionRef) -> GuardrailsUsage:
+        """Read a collection's review backlog and this hour's screening budget.
+
+        Args:
+            collection_key: Key of the collection.
+        """
+        collection_key = _resolve_key(collection_key)
+        data = self.request("GET", f"{self._guardrails_usage_root(collection_key)}/")
+        return GuardrailsUsage.model_validate(data)
+
+    def list_guardrails_review_queue(
+        self,
+        *,
+        kind: str | None = None,
+        collection: CollectionRef | None = None,
+        status: str | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> GuardrailsReviewQueue:
+        """List what the environment holds for a person to review, newest first.
+
+        Args:
+            kind: ``held`` (the default) or ``needs_review``.
+            collection: Narrows the list to one collection.
+            status: With ``kind="held"`` only: a status of :meth:`list_held_revisions`.
+            params: Optional ``limit`` (at most 100) and ``offset``.
+        """
+        query = dict(params or {})
+        if kind is not None:
+            query["kind"] = kind
+        if collection is not None:
+            query["collection"] = _resolve_key(collection)
+        if status is not None:
+            query["status"] = status
+        data = self.request(
+            "GET",
+            f"/v1/{self.environment_key}/guardrails/review/",
+            params=query or None,
+        )
+        return GuardrailsReviewQueue.model_validate(data)
+
+    def get_revision_guardrails(
+        self,
+        collection_key: CollectionRef,
+        resource_key: ResourceRef,
+        revision_key: RevisionRef,
+    ) -> RevisionGuardrails:
+        """Read the team view of a revision: provenance, findings and review state.
+
+        Args:
+            collection_key: Key of the collection.
+            resource_key: Key of the record.
+            revision_key: Key of the revision.
+        """
+        root = self._revision_guardrails_root(
+            _resolve_key(collection_key),
+            _resolve_key(resource_key),
+            _resolve_key(revision_key),
+        )
+        data = self.request("GET", f"{root}/")
+        return RevisionGuardrails.model_validate(data)
+
+    def mark_resource_reviewed(
+        self, collection_key: CollectionRef, resource_key: ResourceRef
+    ) -> MarkReviewedResult:
+        """Vouch for a record's published content.
+
+        Creates and publishes a revision with the same data, whose origin is the
+        caller, so fields written by untrusted writers are not tainted in it.
+
+        Args:
+            collection_key: Key of the collection.
+            resource_key: Key of the record.
+        """
+        root = self._resource_guardrails_root(
+            _resolve_key(collection_key), _resolve_key(resource_key)
+        )
+        data = self._transport.request(
+            "POST", f"{root}/mark-reviewed/", allow_retries=False
+        )
+        return MarkReviewedResult.model_validate(data)
+
+    def get_guardrails_catalog(self) -> GuardrailsCatalog:
+        """Read the wording the API uses for findings, states and writers."""
+        data = self.request("GET", f"/v1/{self.environment_key}/guardrails/catalog/")
+        return GuardrailsCatalog.model_validate(data)
+
     def close(self) -> None:
         """Close the HTTP transport and release resources."""
         self._transport.close()
@@ -6269,6 +6879,460 @@ class AsyncManagementClient(_ManagementPathsMixin):
         """List the event-type catalogue with the JSON Schema of each payload mode."""
         data = await self.request("GET", f"{self._webhooks_root()}/event-types/")
         return WebhookEventTypeList.model_validate(data)
+
+    # ------------------------------------------------------------------ #
+    # Tenant signing keys and tenant limits
+    # ------------------------------------------------------------------ #
+
+    async def list_tenant_signing_keys(
+        self,
+        *,
+        parent_key: FluxAPIKeyRef | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> TenantSigningKeyList:
+        """List the environment's tenant signing keys, revoked ones included, oldest first.
+
+        Keys the caller cannot read are left out.
+
+        Args:
+            parent_key: Only keys with this parent Flux API key.
+            params: Optional ``limit`` and ``offset``.
+        """
+        query = dict(params or {})
+        if parent_key is not None:
+            query["parent_key"] = _resolve_key(parent_key)
+        data = await self.request(
+            "GET", f"{self._tenant_signing_keys_root()}/", params=query or None
+        )
+        return TenantSigningKeyList.model_validate(data)
+
+    async def create_tenant_signing_key(
+        self,
+        *,
+        parent_key: FluxAPIKeyRef,
+        anchor_collections: Sequence[CollectionRef],
+        apis: Mapping[str, Sequence[str]],
+        public_key: str | None = None,
+        generate: bool = False,
+        collections: Sequence[CollectionRef] | None = None,
+        shared_read: Sequence[CollectionRef] | None = None,
+        max_ttl_seconds: int | None = None,
+        max_anchors: int | None = None,
+        limits: Mapping[str, Any] | None = None,
+        description: str | None = None,
+    ) -> TenantSigningKeyCreated:
+        """Register a tenant signing key, or have FoxNose generate the key pair.
+
+        Pass exactly one of ``public_key`` and ``generate=True``. With ``generate`` the
+        answer carries ``private_key`` once; it is not stored. To keep the private key
+        on your side only, make the pair with
+        :func:`~foxnose_sdk.tenant_tokens.generate_tenant_signing_key` and pass its
+        ``public_key``.
+
+        Args:
+            parent_key: The parent Flux API key. A token never has more access than
+                this key's role.
+            anchor_collections: Owner collections (keys, not aliases), 1 to 100.
+            apis: Actions per Flux API prefix, such as ``{"support": ["read"]}``.
+            public_key: A P-256 public key, base64 SPKI DER or a base64 compressed point.
+            generate: Generate the key pair.
+            collections: Collections a token can reach under its anchors. Default: the
+                anchor collections and every strict-reference collection below them.
+            shared_read: Collections without an owner that tokens read whole.
+            max_ttl_seconds: Longest token lifetime, 60 to 86400 (900 by default).
+            max_anchors: Most anchors per token, 1 to 10 (1 by default).
+            limits: ``{"rpm_per_subject": n, "uploads_per_subject_per_hour": n}``.
+            description: A label, at most 255 characters.
+
+        Raises:
+            ValueError: Neither or both of ``public_key`` and ``generate``.
+        """
+        body = _signing_key_body(
+            parent_key=parent_key,
+            anchor_collections=anchor_collections,
+            apis=apis,
+            public_key=public_key,
+            generate=generate,
+            collections=collections,
+            shared_read=shared_read,
+            max_ttl_seconds=max_ttl_seconds,
+            max_anchors=max_anchors,
+            limits=limits,
+            description=description,
+        )
+        data = await self._transport.arequest(
+            "POST",
+            f"{self._tenant_signing_keys_root()}/",
+            json_body=body,
+            allow_retries=False,
+        )
+        return TenantSigningKeyCreated.model_validate(data)
+
+    async def get_tenant_signing_key(self, kid: str) -> TenantSigningKey:
+        """Read one tenant signing key.
+
+        Args:
+            kid: The signing key id, ``tsk_…``.
+        """
+        data = await self.request("GET", f"{self._tenant_signing_key_root(kid)}/")
+        return TenantSigningKey.model_validate(data)
+
+    async def update_tenant_signing_key(
+        self,
+        kid: str,
+        *,
+        description: str = _UNSET,
+        limits: Mapping[str, Any] | None = _UNSET,
+        not_before: datetime | str = _UNSET,
+    ) -> TenantSigningKey:
+        """Change a signing key's label, per-key limits or cutoff for older tokens.
+
+        Pass at least one argument.
+
+        Args:
+            description: A label, at most 255 characters.
+            limits: Per-key limits, or ``None`` to clear them.
+            not_before: ``"now"`` (60 seconds from now), or a time at least 60 seconds
+                ahead as a timezone-aware ``datetime`` or an ISO 8601 string with an
+                offset. Tokens with ``iat`` before it are refused. It only moves forward.
+        """
+        body = _signing_key_patch_body(
+            description=description, limits=limits, not_before=not_before
+        )
+        data = await self.request(
+            "PATCH", f"{self._tenant_signing_key_root(kid)}/", json_body=body
+        )
+        return TenantSigningKey.model_validate(data)
+
+    async def delete_tenant_signing_key(self, kid: str) -> None:
+        """Revoke a signing key. Repeating the call also succeeds.
+
+        Flux may accept the key's tokens for up to about 60 seconds more.
+
+        Args:
+            kid: The signing key id.
+        """
+        await self.request(
+            "DELETE", f"{self._tenant_signing_key_root(kid)}/", parse_json=False
+        )
+
+    async def add_tenant_token_revocation(
+        self,
+        kid: str,
+        *,
+        jti: str | None = None,
+        sub: str | None = None,
+        before: datetime | str | None = None,
+    ) -> TenantTokenRevocation:
+        """Refuse one token (``jti``) or one end user's tokens (``sub``).
+
+        Pass exactly one of ``jti`` and ``sub``. Neither value is stored, only its hash.
+
+        Args:
+            kid: The signing key id.
+            jti: The token's ``jti``.
+            sub: The end user's ``sub``. Their tokens with ``iat`` at or before
+                ``before`` are refused.
+            before: With ``sub`` only: a time at least 60 seconds ahead
+                (60 seconds from now by default).
+        """
+        body = _revocation_body(jti=jti, sub=sub, before=before)
+        data = await self._transport.arequest(
+            "POST",
+            f"{self._tenant_signing_key_root(kid)}/revocations/",
+            json_body=body,
+            allow_retries=False,
+        )
+        return TenantTokenRevocation.model_validate(data)
+
+    async def get_tenant_limits(self) -> TenantLimits:
+        """Read the environment's tenant-token rate limits."""
+        data = await self.request("GET", f"{self._tenant_limits_root()}/")
+        return TenantLimits.model_validate(data)
+
+    async def update_tenant_limits(
+        self,
+        *,
+        rpm_per_subject: int | None = None,
+        rpm_per_anchor: int | None = None,
+        uploads_per_subject_per_hour: int | None = None,
+    ) -> TenantLimits:
+        """Replace the environment's tenant-token rate limits.
+
+        All three are sent: one left as ``None`` returns to its default.
+
+        Args:
+            rpm_per_subject: Requests per minute for one end user.
+            rpm_per_anchor: Requests per minute for one owner record.
+            uploads_per_subject_per_hour: Stored; tenant tokens cannot upload.
+        """
+        body = {
+            "rpm_per_subject": rpm_per_subject,
+            "rpm_per_anchor": rpm_per_anchor,
+            "uploads_per_subject_per_hour": uploads_per_subject_per_hour,
+        }
+        data = await self.request(
+            "PUT", f"{self._tenant_limits_root()}/", json_body=body
+        )
+        return TenantLimits.model_validate(data)
+
+    # ------------------------------------------------------------------ #
+    # Guardrails
+    # ------------------------------------------------------------------ #
+
+    async def get_guardrails_policy(
+        self, collection_key: CollectionRef
+    ) -> GuardrailsPolicy:
+        """Read a collection's guardrails policy.
+
+        A collection without a policy answers mode ``off`` with ``version`` ``None``.
+
+        Args:
+            collection_key: Key of the collection.
+        """
+        collection_key = _resolve_key(collection_key)
+        data = await self.request(
+            "GET", f"{self._guardrails_policy_root(collection_key)}/"
+        )
+        return GuardrailsPolicy.model_validate(data)
+
+    async def update_guardrails_policy(
+        self,
+        collection_key: CollectionRef,
+        payload: GuardrailsPolicyBody | Mapping[str, Any],
+    ) -> GuardrailsPolicy:
+        """Replace a collection's guardrails policy with a new version.
+
+        Only the fields that are set are sent; a ``mode`` left out keeps the
+        collection's mode. Sending the live body again creates no version.
+
+        Args:
+            collection_key: Key of the collection.
+            payload: The policy body.
+        """
+        collection_key = _resolve_key(collection_key)
+        data = await self.request(
+            "PUT",
+            f"{self._guardrails_policy_root(collection_key)}/",
+            json_body=_guardrails_policy_body(payload),
+        )
+        return GuardrailsPolicy.model_validate(data)
+
+    async def list_held_revisions(
+        self,
+        collection_key: CollectionRef,
+        *,
+        status: str | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> HeldRevisionList:
+        """List a collection's retained held revisions, newest first.
+
+        Args:
+            collection_key: Key of the collection.
+            status: ``needs_review``, ``screening``, ``blocked``, ``rejected`` or
+                ``superseded``.
+            params: Optional ``limit`` (at most 200) and ``offset``.
+        """
+        collection_key = _resolve_key(collection_key)
+        query = dict(params or {})
+        if status is not None:
+            query["status"] = status
+        data = await self.request(
+            "GET",
+            f"{self._guardrails_held_root(collection_key)}/",
+            params=query or None,
+        )
+        return HeldRevisionList.model_validate(data)
+
+    async def release_held_revision(
+        self,
+        collection_key: CollectionRef,
+        resource_key: ResourceRef,
+        revision_key: RevisionRef,
+    ) -> HeldRevisionDecision:
+        """Publish a held revision. It is re-evaluated under the live policy first.
+
+        Args:
+            collection_key: Key of the collection.
+            resource_key: Key of the record.
+            revision_key: Key of the held revision.
+        """
+        root = self._revision_guardrails_root(
+            _resolve_key(collection_key),
+            _resolve_key(resource_key),
+            _resolve_key(revision_key),
+        )
+        data = await self._transport.arequest(
+            "POST", f"{root}/release/", allow_retries=False
+        )
+        return HeldRevisionDecision.model_validate(data)
+
+    async def reject_held_revision(
+        self,
+        collection_key: CollectionRef,
+        resource_key: ResourceRef,
+        revision_key: RevisionRef,
+        *,
+        reason: str | None = None,
+    ) -> HeldRevisionDecision:
+        """Reject a held revision; it is never published.
+
+        Args:
+            collection_key: Key of the collection.
+            resource_key: Key of the record.
+            revision_key: Key of the held revision.
+            reason: Why, at most 500 characters.
+        """
+        root = self._revision_guardrails_root(
+            _resolve_key(collection_key),
+            _resolve_key(resource_key),
+            _resolve_key(revision_key),
+        )
+        data = await self._transport.arequest(
+            "POST",
+            f"{root}/reject/",
+            json_body=_reject_body(reason),
+            allow_retries=False,
+        )
+        return HeldRevisionDecision.model_validate(data)
+
+    async def reject_held_revisions(
+        self,
+        collection_key: CollectionRef,
+        items: Sequence[HeldRevisionRef],
+        *,
+        reason: str | None = None,
+    ) -> GuardrailsBatchResult:
+        """Reject up to 50 held revisions. Each item succeeds or fails on its own.
+
+        Args:
+            collection_key: Key of the collection.
+            items: ``(resource_key, revision_key)`` pairs, or mappings with those keys.
+            reason: Why, at most 500 characters.
+        """
+        collection_key = _resolve_key(collection_key)
+        body: dict[str, Any] = {"items": _held_items(items)}
+        if reason is not None:
+            body["reason"] = reason
+        data = await self._transport.arequest(
+            "POST",
+            f"{self._guardrails_held_root(collection_key)}/reject/",
+            json_body=body,
+            allow_retries=False,
+        )
+        return GuardrailsBatchResult.model_validate(data)
+
+    async def rescreen_held_revisions(
+        self,
+        collection_key: CollectionRef,
+        items: Sequence[HeldRevisionRef],
+    ) -> GuardrailsBatchResult:
+        """Screen up to 50 held revisions again; each is published only if ``clean``.
+
+        Args:
+            collection_key: Key of the collection.
+            items: ``(resource_key, revision_key)`` pairs, or mappings with those keys.
+        """
+        collection_key = _resolve_key(collection_key)
+        data = await self._transport.arequest(
+            "POST",
+            f"{self._guardrails_held_root(collection_key)}/rescreen/",
+            json_body={"items": _held_items(items)},
+            allow_retries=False,
+        )
+        return GuardrailsBatchResult.model_validate(data)
+
+    async def get_guardrails_usage(
+        self, collection_key: CollectionRef
+    ) -> GuardrailsUsage:
+        """Read a collection's review backlog and this hour's screening budget.
+
+        Args:
+            collection_key: Key of the collection.
+        """
+        collection_key = _resolve_key(collection_key)
+        data = await self.request(
+            "GET", f"{self._guardrails_usage_root(collection_key)}/"
+        )
+        return GuardrailsUsage.model_validate(data)
+
+    async def list_guardrails_review_queue(
+        self,
+        *,
+        kind: str | None = None,
+        collection: CollectionRef | None = None,
+        status: str | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> GuardrailsReviewQueue:
+        """List what the environment holds for a person to review, newest first.
+
+        Args:
+            kind: ``held`` (the default) or ``needs_review``.
+            collection: Narrows the list to one collection.
+            status: With ``kind="held"`` only: a status of :meth:`list_held_revisions`.
+            params: Optional ``limit`` (at most 100) and ``offset``.
+        """
+        query = dict(params or {})
+        if kind is not None:
+            query["kind"] = kind
+        if collection is not None:
+            query["collection"] = _resolve_key(collection)
+        if status is not None:
+            query["status"] = status
+        data = await self.request(
+            "GET",
+            f"/v1/{self.environment_key}/guardrails/review/",
+            params=query or None,
+        )
+        return GuardrailsReviewQueue.model_validate(data)
+
+    async def get_revision_guardrails(
+        self,
+        collection_key: CollectionRef,
+        resource_key: ResourceRef,
+        revision_key: RevisionRef,
+    ) -> RevisionGuardrails:
+        """Read the team view of a revision: provenance, findings and review state.
+
+        Args:
+            collection_key: Key of the collection.
+            resource_key: Key of the record.
+            revision_key: Key of the revision.
+        """
+        root = self._revision_guardrails_root(
+            _resolve_key(collection_key),
+            _resolve_key(resource_key),
+            _resolve_key(revision_key),
+        )
+        data = await self.request("GET", f"{root}/")
+        return RevisionGuardrails.model_validate(data)
+
+    async def mark_resource_reviewed(
+        self, collection_key: CollectionRef, resource_key: ResourceRef
+    ) -> MarkReviewedResult:
+        """Vouch for a record's published content.
+
+        Creates and publishes a revision with the same data, whose origin is the
+        caller, so fields written by untrusted writers are not tainted in it.
+
+        Args:
+            collection_key: Key of the collection.
+            resource_key: Key of the record.
+        """
+        root = self._resource_guardrails_root(
+            _resolve_key(collection_key), _resolve_key(resource_key)
+        )
+        data = await self._transport.arequest(
+            "POST", f"{root}/mark-reviewed/", allow_retries=False
+        )
+        return MarkReviewedResult.model_validate(data)
+
+    async def get_guardrails_catalog(self) -> GuardrailsCatalog:
+        """Read the wording the API uses for findings, states and writers."""
+        data = await self.request(
+            "GET", f"/v1/{self.environment_key}/guardrails/catalog/"
+        )
+        return GuardrailsCatalog.model_validate(data)
 
     async def aclose(self) -> None:
         await self._transport.aclose()

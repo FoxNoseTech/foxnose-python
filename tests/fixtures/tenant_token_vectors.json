@@ -1,0 +1,1300 @@
+{
+  "description": "Tenant token signing vectors shared by foxnose-python and foxnose-typescript. The key pair is for tests only. Every token under 'accept' was checked once with FoxNose's canonical token verifier, with a policy that allows its claims, at the time in 'verified_at'.",
+  "test_only_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgXu1+VwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhRANCAASLb8ADvVgzeUH9C6aAlSU5Qhz1ECWfitCU3zHRUD+TDC7vc2xhS5sU8T+S338d1q3xABGR6OzowrQvnykq6CBK",
+  "public_key_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEi2/AA71YM3lB/QumgJUlOUIc9RAln4rQlN8x0VA/kwwu73NsYUubFPE/kt9/Hdat8QARkejs6MK0L58pKuggSg==",
+  "accept": [
+    {
+      "name": "minimal",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDA5MDAsImp0aSI6Imp0aV8wMTIzNDU2Nzg5YWJjZGVmIn0.F7i-JpqiQ2FHjCatCupRDvMA0_UpnbWO3tJt9Uey-XN8FT2wZ95DbR9n6y7ONDZGJA29fil_Zlgmo5ce7ViFtg",
+      "token_bytes": 366,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "all_optional_claims",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": 600,
+        "apis": {
+          "support": [
+            "read"
+          ]
+        },
+        "collections": [
+          "a8Lq3vNm2xKp"
+        ],
+        "shared_read": [
+          "r4Tn7wQe1zBc"
+        ],
+        "not_before": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000600,
+        "jti": "jti_0123456789abcdef",
+        "nbf": 1800000000,
+        "apis": {
+          "support": [
+            "read"
+          ]
+        },
+        "col": [
+          "a8Lq3vNm2xKp"
+        ],
+        "shr": [
+          "r4Tn7wQe1zBc"
+        ]
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDA2MDAsImp0aSI6Imp0aV8wMTIzNDU2Nzg5YWJjZGVmIiwibmJmIjoxODAwMDAwMDAwLCJhcGlzIjp7InN1cHBvcnQiOlsicmVhZCJdfSwiY29sIjpbImE4THEzdk5tMnhLcCJdLCJzaHIiOlsicjRUbjd3UWUxekJjIl19.r9_lxlvDR6d7ZY-8nEY_5khzGXb90aWORwUQUwFe3grjTEcY81v1UvGfkUWlc0TBVqiTSwLNRj_mUK7TrEqyzA",
+      "token_bytes": 487,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "sub_1_char",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "u",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "u",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidSIsImFuYyI6W3siYyI6ImE4THEzdk5tMnhLcCIsInIiOiJjdXN0LTQ4MjEifV0sImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwOTAwLCJqdGkiOiJqdGlfMDEyMzQ1Njc4OWFiY2RlZiJ9.LV5SAPTWJa3Lg_ClxXA8ybIteQrgjTO43eUbqMPgIxI0VqxIu8BwdSXpOnKgYCHi9rhxsRUXLTX_ys55DwiJEQ",
+      "token_bytes": 355,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "sub_128_chars",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoic3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3MiLCJhbmMiOlt7ImMiOiJhOExxM3ZObTJ4S3AiLCJyIjoiY3VzdC00ODIxIn1dLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDkwMCwianRpIjoianRpXzAxMjM0NTY3ODlhYmNkZWYifQ.ucHusPThtLwUkSmkTxLb1tO6ifrlfb97Qov0_l4O3wAgX90yAKjvZyGUvFs_F0xTzgOMeG7YhoRRAEkv35kJlg",
+      "token_bytes": 525,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "sub_unicode",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "Zoë Ñúñez 用户",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "Zoë Ñúñez 用户",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoiWm_DqyDDkcO6w7FleiDnlKjmiLciLCJhbmMiOlt7ImMiOiJhOExxM3ZObTJ4S3AiLCJyIjoiY3VzdC00ODIxIn1dLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDkwMCwianRpIjoianRpXzAxMjM0NTY3ODlhYmNkZWYifQ.jDIFxq0AU66EPo-NquAz6QTI_BlLqjcHGD2VFHe3oUt32twbtbgnTM6-WexZ7edKc1dw-uCmGij27Ky864Gk8A",
+      "token_bytes": 381,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "jti_16",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "aaaaaaaaaaaaaaaa",
+        "now": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "aaaaaaaaaaaaaaaa"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDA5MDAsImp0aSI6ImFhYWFhYWFhYWFhYWFhYWEifQ.ond8-jTeNbx2AgrMwLdPBqAX8U0cCWLl84itIIQX-BpqGROsnXM6zZPWboSSUbBfpkWgQhM-BxZaHM93yugldw",
+      "token_bytes": 361,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "jti_64",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9",
+        "now": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9Z-_9"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDA5MDAsImp0aSI6IlotXzlaLV85Wi1fOVotXzlaLV85Wi1fOVotXzlaLV85Wi1fOVotXzlaLV85Wi1fOVotXzlaLV85Wi1fOVotXzkifQ.gQ6DuJoMayf_0rFH9R0CMcEm8UKf2m-vj7hGTkwRX_AtsT7zjvgbyOrY8ORfNIpTQrj_49gU4vLy0s4AToZb-Q",
+      "token_bytes": 425,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "anchors_10",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "r0"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r1"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r2"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r3"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r4"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r5"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r6"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r7"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r8"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r9"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r0"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r1"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r2"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r3"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r4"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r5"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r6"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r7"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r8"
+          },
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "r9"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InIwIn0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InIxIn0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InIyIn0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InIzIn0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InI0In0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InI1In0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InI2In0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InI3In0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InI4In0seyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InI5In1dLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDkwMCwianRpIjoianRpXzAxMjM0NTY3ODlhYmNkZWYifQ.9QjIwT4Uj4dd95MrOYDS6VHObDiDscMR1kYYYqzcGhdDuL2hE7W6L7byhhROfluimqka4DuSkt6OPmxV8p4Z6w",
+      "token_bytes": 717,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "record_key_64",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6InJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnIifV0sImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwOTAwLCJqdGkiOiJqdGlfMDEyMzQ1Njc4OWFiY2RlZiJ9.-3EqK_-qW-cg-mA0fvKEg3WNusQMZhKiVnat1H4rgO7Elnl_JLsJyz6Ur09uuCE8izI02mSGw_MBpKFUYwjj7Q",
+      "token_bytes": 439,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "ttl_1",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": 1
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000001,
+        "jti": "jti_0123456789abcdef"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAwMDEsImp0aSI6Imp0aV8wMTIzNDU2Nzg5YWJjZGVmIn0.HtdDnHxXQg_5kzAghPD-W0WGi5wWksqBXjnAgHvhJ7lm9Il8hTtRHYUKdiR7w81CH59LV92_vOYTvHkHMKAqvA",
+      "token_bytes": 366,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "ttl_86400",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": 86400
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800086400,
+        "jti": "jti_0123456789abcdef"
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwODY0MDAsImp0aSI6Imp0aV8wMTIzNDU2Nzg5YWJjZGVmIn0.vR1wLQqfPCoo772kpSRMLwHYhyhO_-dTyiQlBRP5fRrGVv-7q47bEbzgEHsT-F5OSGOLVs32R3L4F30S8ezlxA",
+      "token_bytes": 366,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "nbf_exp_minus_1",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": 900,
+        "not_before": 1800000899
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef",
+        "nbf": 1800000899
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDA5MDAsImp0aSI6Imp0aV8wMTIzNDU2Nzg5YWJjZGVmIiwibmJmIjoxODAwMDAwODk5fQ.eSkDP0qH9jLRme192-Ja3kjfy08ThP3LyYH7QeVLn1-feN22CjC_i34jAXJAt0o8ougl1cf511QIiXxIfLngtg",
+      "token_bytes": 389,
+      "verified_at": 1800000839
+    },
+    {
+      "name": "empty_narrowing_lists",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "collections": [],
+        "shared_read": []
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef",
+        "col": [],
+        "shr": []
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDA5MDAsImp0aSI6Imp0aV8wMTIzNDU2Nzg5YWJjZGVmIiwiY29sIjpbXSwic2hyIjpbXX0.9QQdPsoKC4kGNMn-SghNwQEKxE0-Td2Er6JFTdmawJNRQF1XsfXp85tHeSNGddu5L5g-rqjjsLI5ORO4q3wQEQ",
+      "token_bytes": 390,
+      "verified_at": 1800000000
+    },
+    {
+      "name": "token_longest_within_4096_bytes",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "shared_read": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        ]
+      },
+      "header": {
+        "alg": "ES256",
+        "typ": "fxt+jwt",
+        "kid": "tsk_Q7m2xPz9aLwK"
+      },
+      "claims": {
+        "aud": "flux:7c9h4pwu",
+        "sub": "user-4821",
+        "anc": [
+          {
+            "c": "a8Lq3vNm2xKp",
+            "r": "cust-4821"
+          }
+        ],
+        "iat": 1800000000,
+        "exp": 1800000900,
+        "jti": "jti_0123456789abcdef",
+        "shr": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        ]
+      },
+      "token": "fxt_eyJhbGciOiJFUzI1NiIsInR5cCI6ImZ4dCtqd3QiLCJraWQiOiJ0c2tfUTdtMnhQejlhTHdLIn0.eyJhdWQiOiJmbHV4OjdjOWg0cHd1Iiwic3ViIjoidXNlci00ODIxIiwiYW5jIjpbeyJjIjoiYThMcTN2Tm0yeEtwIiwiciI6ImN1c3QtNDgyMSJ9XSwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDA5MDAsImp0aSI6Imp0aV8wMTIzNDU2Nzg5YWJjZGVmIiwic2hyIjpbInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4IiwieHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eCIsInh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHgiLCJ6enp6enp6enp6enp6enp6enp6enp6enp6enp6enp6enp6Il19.vfuys8EohS2AXKJAx_OvgTtEorD8Kg5shu5DoHVFLZboOrdRTqLT5sQpRDPHh8ktOI6paLDSw2kOdZNMgP0qAg",
+      "token_bytes": 4095,
+      "verified_at": 1800000000
+    }
+  ],
+  "reject": [
+    {
+      "name": "sub_empty",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "sub_129_chars",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "sub_not_printable",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user\n1",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "jti_15",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "aaaaaaaaaaaaaaa",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "jti_65",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "jti_bad_char",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "aaaaaaaaaaaaaaa.",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "anchors_0",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "anchors_11",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "r0"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r1"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r2"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r3"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r4"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r5"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r6"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r7"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r8"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r9"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "r10"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "anchors_duplicate",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ],
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "record_key_65",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "record_key_empty",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            ""
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "collection_key_empty",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "",
+            "r"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "ttl_0",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": 0
+      }
+    },
+    {
+      "name": "ttl_86401",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": 86401
+      }
+    },
+    {
+      "name": "ttl_bool",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": true
+      }
+    },
+    {
+      "name": "ttl_float",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": 900.5
+      }
+    },
+    {
+      "name": "now_float",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000.5
+      }
+    },
+    {
+      "name": "now_bool",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": true
+      }
+    },
+    {
+      "name": "nbf_equals_exp",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "ttl": 900,
+        "not_before": 1800000900
+      }
+    },
+    {
+      "name": "nbf_float",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "not_before": 1800000000.5
+      }
+    },
+    {
+      "name": "kid_bad",
+      "args": {
+        "kid": "tsk_short",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "kid_wrong_prefix",
+      "args": {
+        "kid": "xsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "environment_key_empty",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000
+      }
+    },
+    {
+      "name": "apis_actions_not_list",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "apis": {
+          "support": "read"
+        }
+      }
+    },
+    {
+      "name": "collections_not_list",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "collections": "a8Lq3vNm2xKp"
+      }
+    },
+    {
+      "name": "token_over_4096_bytes",
+      "args": {
+        "kid": "tsk_Q7m2xPz9aLwK",
+        "environment_key": "7c9h4pwu",
+        "sub": "user-4821",
+        "anchors": [
+          [
+            "a8Lq3vNm2xKp",
+            "cust-4821"
+          ]
+        ],
+        "jti": "jti_0123456789abcdef",
+        "now": 1800000000,
+        "shared_read": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        ]
+      }
+    }
+  ]
+}

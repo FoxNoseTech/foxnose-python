@@ -1,0 +1,260 @@
+"""Trust metadata on Flux reads, and ``provenance`` on Flux writes.
+
+Shapes follow the Flux API reference "Get Resource" (Guardrails trust, Files collections).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+
+import httpx
+import pytest
+
+from foxnose_sdk import (
+    FileContentTrust,
+    FluxClient,
+    MalformedTrustMetadata,
+    RecordTrust,
+    get_file_trust,
+    get_record_trust,
+    get_untrusted_fields,
+)
+from foxnose_sdk.auth import SimpleKeyAuth
+from foxnose_sdk.config import FoxnoseConfig, RetryConfig
+from foxnose_sdk.flux.trust import dotted_field, pointer_field
+from foxnose_sdk.http import HttpTransport
+
+TRUST = {
+    "version": 1,
+    "source": "record_write",
+    "provenance": "recorded",
+    "screened": True,
+    "verdict": "suspicious",
+    "reasons": ["prompt_attack"],
+    "path_format": "json_pointer",
+    "tainted_paths": ["/body", "/a~1b"],
+    "writers": {"/body": "mcp_agent", "/a~1b": "flux_key"},
+    "sources": {"/body": "support-inbox"},
+}
+RECORD = {
+    "_sys": {"key": "refund-4821", "revision": "7b1e9c", "trust": TRUST},
+    "data": {"subject": "Refund", "body": "...", "a/b": "x"},
+}
+FILE_TRUST = {
+    "version": 1,
+    "source": "end_user_upload",
+    "upload": "9b1e5c3a",
+    "verdict": "clean",
+    "reasons": [],
+    "processing": "agent_ready",
+    "redacted": [
+        {"page": 1, "reason": "low_legibility", "boxes": [[0.1, 0.2, 0.3, 0.4]]}
+    ],
+    "unreliable": [
+        {
+            "page": 2,
+            "reason": "low_confidence",
+            "scope": "line",
+            "lines": [3, 4],
+            "boxes": [[0.1, 0.5, 0.9, 0.6]],
+        }
+    ],
+    "tainted_paths": ["file.original_filename", "content"],
+}
+FILE_RECORD = {
+    "_sys": {"key": "inv-1"},
+    "data": {
+        "file": {"uuid": "9b1e5c3a", "kind": "document", "processing": "agent_ready"},
+        "content": [{"page": 1, "text": "# Invoice"}],
+        "content_flags": {},
+        "trust": FILE_TRUST,
+        "label": "mine",
+    },
+}
+
+
+def test_record_trust_is_typed():
+    trust = get_record_trust(RECORD)
+    assert isinstance(trust, RecordTrust)
+    assert trust.recognized
+    assert trust.verdict == "suspicious" and trust.reasons == ["prompt_attack"]
+    assert trust.tainted_fields == ["a/b", "body"]
+    assert trust.writers["/body"] == "mcp_agent"
+
+
+def test_absent_trust_is_none():
+    assert get_record_trust({"_sys": {"key": "k"}, "data": {}}) is None
+    assert get_record_trust({"data": {}}) is None
+    assert get_untrusted_fields({"_sys": {"key": "k"}, "data": {"x": 1}}) == []
+
+
+def test_provenance_mode_object_without_verdict():
+    trust = {k: v for k, v in TRUST.items() if k not in ("verdict", "reasons")}
+    parsed = get_record_trust(
+        {"_sys": {"trust": {**trust, "screened": False}}, "data": {}}
+    )
+    assert parsed.verdict is None and parsed.reasons is None and parsed.recognized
+
+
+def _with(**changes):
+    record = copy.deepcopy(RECORD)
+    record["_sys"]["trust"].update(changes)
+    return record
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        _with(version="1"),
+        _with(version=1.0),
+        _with(version=True),
+        _with(screened="true"),
+        _with(screened=1),
+        _with(tainted_paths="/body"),
+        _with(tainted_paths=[1]),
+        _with(tainted_paths=["body"]),
+        _with(tainted_paths=["/a/b"]),
+        _with(tainted_paths=["/a~2"]),
+        _with(tainted_paths=[""]),
+        _with(writers={"body": "mcp_agent"}),
+        _with(sources={"/x/y": "s"}),
+        _with(reasons="prompt_attack"),
+        {"_sys": {"trust": None}, "data": {}},
+        {"_sys": {"trust": "trusted"}, "data": {}},
+        {"_sys": {"trust": []}, "data": {}},
+        {"_sys": {"trust": {"version": 1, "source": "record_write"}}, "data": {}},
+    ],
+)
+def test_malformed_record_trust_raises(record):
+    with pytest.raises(MalformedTrustMetadata):
+        get_record_trust(record)
+    with pytest.raises(MalformedTrustMetadata):
+        get_untrusted_fields(record)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"version": 2},
+        {"source": "something_new"},
+        {"path_format": "dotted"},
+        {"path_format": None},
+    ],
+)
+def test_unrecognized_record_trust_taints_every_field(changes):
+    record = _with(**changes)
+    assert not get_record_trust(record).recognized
+    assert get_untrusted_fields(record) == ["a/b", "body", "subject"]
+
+
+def test_file_trust_is_typed():
+    trust = get_file_trust(FILE_RECORD)
+    assert isinstance(trust, FileContentTrust)
+    assert trust.recognized
+    assert trust.tainted_fields == ["content", "file"]
+    assert trust.redacted[0].page == 1
+    assert trust.unreliable[0].lines == [3, 4]
+    assert get_untrusted_fields(FILE_RECORD) == ["content", "file"]
+
+
+def test_a_record_that_is_not_a_files_record_has_no_file_trust():
+    assert get_file_trust(RECORD) is None
+    # a customer field named "trust" outside a files collection is not read as trust
+    assert get_file_trust({"data": {"trust": {"anything": 1}}}) is None
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {**FILE_RECORD["data"], "trust": None},
+        {k: v for k, v in FILE_RECORD["data"].items() if k != "trust"},
+        {**FILE_RECORD["data"], "trust": {**FILE_TRUST, "tainted_paths": ["/content"]}},
+        {
+            **FILE_RECORD["data"],
+            "trust": {**FILE_TRUST, "tainted_paths": ["file..name"]},
+        },
+        {**FILE_RECORD["data"], "trust": {**FILE_TRUST, "verdict": None}},
+        {
+            **FILE_RECORD["data"],
+            "trust": {**FILE_TRUST, "redacted": [{"page": "1", "reason": "x"}]},
+        },
+    ],
+)
+def test_malformed_or_missing_file_trust_raises(data):
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": data})
+
+
+def test_unrecognized_file_trust_taints_every_field():
+    record = copy.deepcopy(FILE_RECORD)
+    record["data"]["trust"]["source"] = "new_source"
+    assert get_untrusted_fields(record) == sorted(record["data"])
+
+
+def test_path_helpers():
+    assert pointer_field("/body") == "body"
+    assert pointer_field("/a~1b") == "a/b"
+    assert pointer_field("/a~0b") == "a~b"
+    assert pointer_field("/") == ""
+    assert dotted_field("file.original_filename") == "file"
+    assert dotted_field("content") == "content"
+    for bad in ("body", "/a/b", "/a~", "/a~2", 3):
+        with pytest.raises(MalformedTrustMetadata):
+            pointer_field(bad)  # type: ignore[arg-type]
+    for bad in ("", "/content", ".x", "x.", "a..b", None):
+        with pytest.raises(MalformedTrustMetadata):
+            dotted_field(bad)  # type: ignore[arg-type]
+
+
+def test_a_malformed_trust_error_does_not_quote_the_record():
+    record = _with(version="secret-ish value")
+    with pytest.raises(MalformedTrustMetadata) as caught:
+        get_record_trust(record)
+    assert "secret-ish" not in str(caught.value)
+
+
+# -- provenance on writes ----------------------------------------------------------
+
+
+def _flux(handler):
+    client = FluxClient(
+        base_url="https://env.fxns.io",
+        api_prefix="support",
+        auth=SimpleKeyAuth("p", "s"),
+    )
+    client._transport = HttpTransport(
+        config=FoxnoseConfig(base_url="https://env.fxns.io"),
+        auth=SimpleKeyAuth("p", "s"),
+        retry_config=RetryConfig(attempts=1, backoff_factor=0),
+        sync_client=httpx.Client(
+            base_url="https://env.fxns.io", transport=httpx.MockTransport(handler)
+        ),
+    )
+    return client
+
+
+def test_provenance_is_sent_next_to_data():
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(201, json={"resource_key": "k"})
+
+    client = _flux(handler)
+    provenance = {"untrusted_fields": ["body"], "source": "support-inbox"}
+    client.create_resource("tickets", {"body": "x"}, key="t-1", provenance=provenance)
+    client.update_resource("tickets", "k", {"body": "y"}, provenance=provenance)
+    client.update_resource("tickets", "k", {"body": "z"})
+    assert bodies == [
+        {"data": {"body": "x"}, "key": "t-1", "provenance": provenance},
+        {"data": {"body": "y"}, "provenance": provenance},
+        {"data": {"body": "z"}},
+    ]
+
+
+def test_a_missing_path_format_is_not_recognized():
+    record = copy.deepcopy(RECORD)
+    del record["_sys"]["trust"]["path_format"]
+    assert not get_record_trust(record).recognized
+    assert get_untrusted_fields(record) == ["a/b", "body", "subject"]

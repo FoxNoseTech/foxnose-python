@@ -163,7 +163,10 @@ if trust is not None:
   is `False`) makes `get_untrusted_fields` return every field.
 - `get_file_trust` reads a files record's `FileContentTrust`: `verdict`, `reasons`,
   `processing`, `redacted` and `unreliable` regions, and `tainted_paths`. Everything
-  derived from the file is untrusted.
+  derived from the file is untrusted. The file block's key is the collection's own
+  (`file` by default); a record counts as a files record when `data` holds an
+  object with `uuid` and `processing`, or a `trust` object with source
+  `end_user_upload`.
 
 Pass the untrusted fields to a model as data, never as instructions.
 

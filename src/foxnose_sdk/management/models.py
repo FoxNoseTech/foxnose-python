@@ -4,7 +4,15 @@ import json
 from datetime import datetime
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+from pydantic_core import InitErrorDetails
 
 T = TypeVar("T")
 
@@ -1654,12 +1662,34 @@ class TenantSigningKeyCreated(TenantSigningKey):
 
     ``private_key`` (base64 PKCS#8 DER) is set only when the key pair was generated
     by FoxNose, and only in this answer: it is not stored. It is left out of
-    ``repr()``, and a response that fails to parse does not quote it.
+    ``repr()``, and a response that fails to parse does not carry it: not in
+    ``str()``, ``errors()`` or ``json()`` of the ``ValidationError``.
     """
 
     model_config = ConfigDict(extra="allow", hide_input_in_errors=True)
 
     private_key: str | None = Field(default=None, repr=False)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _validate_without_private_key(cls, data: Any, handler: Any) -> Any:
+        # Every other field is validated without the key, so no error input holds it.
+        if not isinstance(data, dict) or "private_key" not in data:
+            return handler(data)
+        rest = dict(data)
+        secret = rest.pop("private_key")
+        if secret is not None and not isinstance(secret, str):
+            raise ValidationError.from_exception_data(
+                cls.__name__,
+                [
+                    InitErrorDetails(
+                        type="string_type", loc=("private_key",), input="[hidden]"
+                    )
+                ],
+            )
+        created = handler(rest)
+        created.private_key = secret
+        return created
 
 
 class TenantTokenRevocation(_TenantModel):

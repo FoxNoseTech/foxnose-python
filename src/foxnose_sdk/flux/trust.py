@@ -197,12 +197,23 @@ def get_record_trust(record: Mapping[str, Any]) -> RecordTrust | None:
 
 
 def _is_files_record(data: Mapping[str, Any]) -> bool:
-    file_block = data.get("file")
-    return isinstance(file_block, Mapping) and "processing" in file_block
+    # The file block's key is the collection's own (``file`` by default), so a
+    # files record is known by the block's shape, or by its ``data.trust``.
+    trust = data.get("trust")
+    if isinstance(trust, Mapping) and trust.get("source") == FILE_TRUST_SOURCE:
+        return True
+    return any(
+        isinstance(value, Mapping) and "uuid" in value and "processing" in value
+        for value in data.values()
+    )
 
 
 def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     """Read the trust object of a files record (``data.trust``).
+
+    A files record is one whose ``data`` holds a file block (an object with
+    ``uuid`` and ``processing``, under the collection's own key) or a ``data.trust``
+    with source ``end_user_upload``.
 
     Returns:
         ``None`` when the record is not a files record.

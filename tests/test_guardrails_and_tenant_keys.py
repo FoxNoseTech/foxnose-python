@@ -839,11 +839,41 @@ def test_private_key_is_hidden_from_repr_and_parse_errors():
     created = TenantSigningKeyCreated.model_validate({**KEY, "private_key": PRIVATE})
     assert created.private_key == PRIVATE
     assert PRIVATE not in repr(created)
+
+    def rendered(error: ValidationError) -> str:
+        return str(error) + repr(error) + repr(error.errors()) + error.json()
+
+    for bad in (
+        {**KEY, "private_key": PRIVATE, "max_ttl_seconds": "x"},
+        {"private_key": PRIVATE},
+    ):
+        with pytest.raises(ValidationError) as caught:
+            TenantSigningKeyCreated.model_validate(bad)
+        assert PRIVATE not in rendered(caught.value)
+        with pytest.raises(ValidationError) as caught:
+            TenantSigningKeyCreated.model_validate_json(json.dumps(bad))
+        assert PRIVATE not in rendered(caught.value)
     with pytest.raises(ValidationError) as caught:
-        TenantSigningKeyCreated.model_validate(
-            {**KEY, "private_key": PRIVATE, "max_ttl_seconds": "x"}
+        TenantSigningKeyCreated.model_validate({**KEY, "private_key": {"k": PRIVATE}})
+    assert PRIVATE not in rendered(caught.value)
+    assert caught.value.errors()[0]["loc"] == ("private_key",)
+
+
+@both
+async def test_a_failed_create_response_does_not_carry_the_private_key(is_async):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(201, json={"kid": KID, "private_key": PRIVATE})
+
+    client = management_client(handler, is_async=is_async)
+    with pytest.raises(ValidationError) as caught:
+        await run(
+            lambda c: c.create_tenant_signing_key(
+                parent_key="p", anchor_collections=[COL], apis={}, generate=True
+            ),
+            client,
         )
-    assert PRIVATE not in str(caught.value)
+    assert PRIVATE not in str(caught.value) + repr(caught.value.errors())
+    assert PRIVATE not in caught.value.json()
 
 
 def test_a_public_key_create_has_no_private_key():

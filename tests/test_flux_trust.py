@@ -120,6 +120,9 @@ def _with(**changes):
         _with(writers={"body": "mcp_agent"}),
         _with(sources={"/x/y": "s"}),
         _with(reasons="prompt_attack"),
+        _with(screened=None),
+        _with(writers=None),
+        _with(sources=None),
         {"_sys": {"trust": None}, "data": {}},
         {"_sys": {"trust": "trusted"}, "data": {}},
         {"_sys": {"trust": []}, "data": {}},
@@ -158,6 +161,22 @@ def test_file_trust_is_typed():
     assert get_untrusted_fields(FILE_RECORD) == ["content", "file"]
 
 
+def test_a_file_block_under_the_collections_own_key_is_a_files_record():
+    trust = {**FILE_TRUST, "tainted_paths": ["scan.original_filename", "content"]}
+    data = {
+        "scan": {"uuid": "9b1e5c3a", "processing": "agent_ready"},
+        "content": [{"page": 1, "text": "# Invoice"}],
+        "trust": trust,
+    }
+    assert get_file_trust({"data": data}).tainted_fields == ["content", "scan"]
+    assert get_untrusted_fields({"data": data}) == ["content", "scan"]
+    # a file block without its trust object is malformed, not trusted
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": {"scan": data["scan"], "content": []}})
+    # data.trust from the upload pipeline marks a files record on its own
+    assert get_file_trust({"data": {"trust": trust}}).verdict == "clean"
+
+
 def test_a_record_that_is_not_a_files_record_has_no_file_trust():
     assert get_file_trust(RECORD) is None
     # a customer field named "trust" outside a files collection is not read as trust
@@ -175,6 +194,17 @@ def test_a_record_that_is_not_a_files_record_has_no_file_trust():
             "trust": {**FILE_TRUST, "tainted_paths": ["file..name"]},
         },
         {**FILE_RECORD["data"], "trust": {**FILE_TRUST, "verdict": None}},
+        {**FILE_RECORD["data"], "trust": {**FILE_TRUST, "reasons": None}},
+        {**FILE_RECORD["data"], "trust": {**FILE_TRUST, "redacted": None}},
+        {**FILE_RECORD["data"], "trust": {**FILE_TRUST, "unreliable": None}},
+        {
+            **FILE_RECORD["data"],
+            "trust": {
+                **FILE_TRUST,
+                "redacted": [{"page": 1, "reason": "x", "boxes": None}],
+                "unreliable": [{"page": 1, "reason": "x", "lines": None}],
+            },
+        },
         {
             **FILE_RECORD["data"],
             "trust": {**FILE_TRUST, "redacted": [{"page": "1", "reason": "x"}]},

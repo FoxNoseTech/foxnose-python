@@ -110,14 +110,17 @@ def _load_private_key(private_key: PrivateKeyInput) -> ec.EllipticCurvePrivateKe
     if isinstance(private_key, ec.EllipticCurvePrivateKey):
         key: Any = private_key
     else:
-        raw = (
-            private_key.encode("ascii") if isinstance(private_key, str) else private_key
-        )
-        if not isinstance(raw, bytes):
+        if not isinstance(private_key, (str, bytes)):
             raise TypeError(
                 "private_key must be a string, bytes or a private key object"
             )
+        key = None
         try:
+            raw = (
+                private_key.encode("ascii")
+                if isinstance(private_key, str)
+                else private_key
+            )
             if raw.lstrip().startswith(b"-----BEGIN"):
                 key = serialization.load_pem_private_key(raw, password=None)
             else:
@@ -127,11 +130,15 @@ def _load_private_key(private_key: PrivateKeyInput) -> ec.EllipticCurvePrivateKe
                     der = raw
                 key = serialization.load_der_private_key(der, password=None)
         except (ValueError, TypeError, UnicodeError):
-            # The message never quotes the key.
+            pass
+        if key is None:
+            # Raised outside the ``except``: the error quotes nothing of the key,
+            # and carries no context or cause that could (a UnicodeEncodeError
+            # holds the whole string).
             raise ValueError(
                 "private_key is not a P-256 private key in PEM, PKCS#8 DER "
                 "or base64 PKCS#8 DER form"
-            ) from None
+            )
     if not isinstance(key, ec.EllipticCurvePrivateKey) or not isinstance(
         key.curve, ec.SECP256R1
     ):

@@ -284,12 +284,47 @@ def _signing_key_body(
     return body
 
 
-# An ISO 8601 timestamp with a UTC offset (``Z`` or ``+hh:mm``), extended or basic form.
+# An ISO 8601 calendar date and time with a UTC offset, extended or basic form.
 _TIMESTAMP_WITH_OFFSET = re.compile(
-    r"\d{4}-?\d{2}-?\d{2}T\d{2}(?::?\d{2}(?::?\d{2}(?:[.,]\d+)?)?)?"
-    r"(?:Z|[+-]\d{2}(?::?\d{2})?)",
-    re.IGNORECASE,
+    r"(\d{4})(-?)(\d{2})\2(\d{2})[Tt ]"
+    r"(\d{2})(?:(:?)(\d{2})(?:\6(\d{2})(?:[.,](\d+))?)?)?"
+    r"(?:[Zz]|[+-](\d{2})(?::?(\d{2}))?)",
+    re.ASCII,
 )
+_DAYS_IN_MONTH = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
+def _is_timestamp_with_offset(value: str) -> bool:
+    """An ISO 8601 date and time with a UTC offset that core's parser reads.
+
+    Calendar dates only (``YYYY-MM-DD`` or ``YYYYMMDD``), then ``T``, ``t`` or a
+    space, a time, and ``Z``, ``+HH[[:]MM]`` or ``-HH[[:]MM]``. The date, the time
+    and the offset must exist: no month 13, no 30 February, no hour 25, no offset
+    +24:00.
+    ``24:00`` is accepted as the end of the day, as core accepts it.
+    """
+    match = _TIMESTAMP_WITH_OFFSET.fullmatch(value)
+    if match is None:
+        return False
+    year, month, day, hour = (int(match[i]) for i in (1, 3, 4, 5))
+    minute, second = int(match[7] or 0), int(match[8] or 0)
+    fraction = match[9] or ""
+    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+    if year < 1 or not 1 <= month <= 12:
+        return False
+    days = 29 if month == 2 and leap else _DAYS_IN_MONTH[month - 1]
+    if not 1 <= day <= days:
+        return False
+    if hour == 24:
+        # midnight at the end of the day, which does not exist after 9999-12-31
+        last_day = (year, month, day) == (9999, 12, 31)
+        if minute or second or fraction.strip("0") or last_day:
+            return False
+    elif hour > 23 or minute > 59 or second > 59:
+        return False
+    if match[10] is not None and (int(match[10]) > 23 or int(match[11] or 0) > 59):
+        return False
+    return True
 
 
 def _cutoff(value: datetime | str, name: str, *, allow_now: bool) -> str:
@@ -303,7 +338,7 @@ def _cutoff(value: datetime | str, name: str, *, allow_now: bool) -> str:
         raise TypeError(f"{name} must be a datetime or a string")
     if allow_now and value == "now":
         return value
-    if not _TIMESTAMP_WITH_OFFSET.fullmatch(value):
+    if not _is_timestamp_with_offset(value):
         expected = '"now" or ' if allow_now else ""
         raise ValueError(
             f"{name} must be {expected}an ISO 8601 timestamp with a UTC offset"

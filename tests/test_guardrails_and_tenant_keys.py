@@ -735,6 +735,28 @@ def _never(request):  # pragma: no cover - the call must not reach the wire
     raise AssertionError("sent")
 
 
+# Shaped like a timestamp, but no such date, time or offset (core refuses them).
+IMPOSSIBLE_TIMESTAMPS = [
+    "2026-13-01T10:00:00Z",
+    "2026-00-01T10:00:00Z",
+    "2026-02-30T10:00:00Z",
+    "2025-02-29T10:00Z",
+    "2026-04-31T10:00Z",
+    "2026-12-01T25:00Z",
+    "2026-12-01T10:60Z",
+    "2026-12-01T10:00:60Z",
+    "2026-12-01T24:00:01Z",
+    "9999-12-31T24:00Z",
+    "2026-12-01T10:00+24:00",
+    "2026-12-01T10:00+05:60",
+    "2026-99-99T99:99:99+99:99",
+    "2026-1201T10:00Z",
+    "2026-12-01T10:0000Z",
+    "\u0662\u0660\u0662\u0666-12-01T10:00Z",
+    "2026-12-01T10:00Z ",
+]
+
+
 @pytest.mark.parametrize(
     "call, match",
     [
@@ -766,7 +788,14 @@ def _never(request):  # pragma: no cover - the call must not reach the wire
                 lambda c, v=value: c.update_tenant_signing_key(KID, not_before=v),
                 '"now" or an ISO 8601 timestamp with a UTC offset',
             )
-            for value in ["", "tomorrow", "NOW", "2026-12-01T10:00:00", "2026-12-01"]
+            for value in [
+                "",
+                "tomorrow",
+                "NOW",
+                "2026-12-01T10:00:00",
+                "2026-12-01",
+                *IMPOSSIBLE_TIMESTAMPS,
+            ]
         ],
         *[
             (
@@ -775,7 +804,13 @@ def _never(request):  # pragma: no cover - the call must not reach the wire
                 ),
                 "an ISO 8601 timestamp with a UTC offset",
             )
-            for value in ["", "yesterday", "2026-12-01T10:00:00", "2026-12-01"]
+            for value in [
+                "",
+                "yesterday",
+                "2026-12-01T10:00:00",
+                "2026-12-01",
+                *IMPOSSIBLE_TIMESTAMPS,
+            ]
         ],
         (lambda c: c.add_tenant_token_revocation(KID), "exactly one"),
         (
@@ -810,6 +845,31 @@ def test_refused_before_sending(call, match):
     client = management_client(_never, is_async=False)
     with pytest.raises(ValueError, match=match):
         call(client)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "2026-12-01T10:00:00Z",
+        "2026-12-01 10:00:00+00:00",
+        "2026-12-01t10:00z",
+        "20261201T100000-0300",
+        "2026-12-01T10+05",
+        "2026-12-01T10:00:00,5+05:30",
+        "2024-02-29T10:00:00.123456789Z",
+        "2026-12-01T24:00:00.000Z",
+    ],
+)
+def test_iso_8601_forms_core_reads_are_sent_as_given(value):
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(201, json=REVOCATION)
+
+    client = management_client(handler, is_async=False)
+    client.add_tenant_token_revocation(KID, sub="u", before=value)
+    assert seen == [{"sub": "u", "before": value}]
 
 
 def test_an_unknown_policy_field_is_refused_for_models_and_mappings():

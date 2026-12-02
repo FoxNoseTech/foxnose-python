@@ -65,7 +65,12 @@ FILE_TRUST = {
 FILE_RECORD = {
     "_sys": {"key": "inv-1"},
     "data": {
-        "file": {"uuid": "9b1e5c3a", "kind": "document", "processing": "agent_ready"},
+        "file": {
+            "uuid": "9b1e5c3a",
+            "kind": "document",
+            "processing": "agent_ready",
+            "tainted_paths": ["file.original_filename", "content"],
+        },
         "content": [{"page": 1, "text": "# Invoice"}],
         "content_flags": {},
         "trust": FILE_TRUST,
@@ -97,6 +102,10 @@ def test_provenance_mode_object_without_verdict():
     assert parsed.verdict is None and parsed.reasons is None and parsed.recognized
 
 
+def _without(mapping, key):
+    return {k: v for k, v in mapping.items() if k != key}
+
+
 def _with(**changes):
     record = copy.deepcopy(RECORD)
     record["_sys"]["trust"].update(changes)
@@ -123,6 +132,12 @@ def _with(**changes):
         _with(screened=None),
         _with(writers=None),
         _with(sources=None),
+        _with(provenance=None),
+        *[
+            {**RECORD, "_sys": {**RECORD["_sys"], "trust": _without(TRUST, key)}}
+            for key in ("version", "source", "provenance", "screened")
+            + ("tainted_paths", "writers", "sources")
+        ],
         {"_sys": {"trust": None}, "data": {}},
         {"_sys": {"trust": "trusted"}, "data": {}},
         {"_sys": {"trust": []}, "data": {}},
@@ -164,7 +179,11 @@ def test_file_trust_is_typed():
 def test_a_file_block_under_the_collections_own_key_is_a_files_record():
     trust = {**FILE_TRUST, "tainted_paths": ["scan.original_filename", "content"]}
     data = {
-        "scan": {"uuid": "9b1e5c3a", "processing": "agent_ready"},
+        "scan": {
+            "uuid": "9b1e5c3a",
+            "processing": "agent_ready",
+            "tainted_paths": ["scan.original_filename", "content"],
+        },
         "content": [{"page": 1, "text": "# Invoice"}],
         "trust": trust,
     }
@@ -181,6 +200,76 @@ def test_a_record_that_is_not_a_files_record_has_no_file_trust():
     assert get_file_trust(RECORD) is None
     # a customer field named "trust" outside a files collection is not read as trust
     assert get_file_trust({"data": {"trust": {"anything": 1}}}) is None
+    # a customer component with uuid and processing is not a file block
+    ordinary = {"data": {"asset": {"uuid": "c-1", "processing": "done"}, "body": "x"}}
+    assert get_file_trust(ordinary) is None
+    assert get_untrusted_fields(ordinary) == []
+    ordinary = {"data": {"file": {"uuid": "c-1", "processing": "done"}, "body": "x"}}
+    assert get_file_trust(ordinary) is None
+
+
+def test_a_file_trust_object_with_an_unknown_source_is_read_not_skipped():
+    # trust-only projection: no file block, a source this SDK does not know
+    data = {"trust": {**FILE_TRUST, "source": "future_source"}, "body": "x"}
+    trust = get_file_trust({"data": data})
+    assert trust is not None and not trust.recognized
+    assert get_untrusted_fields({"data": data}) == ["body", "trust"]
+    for source in (None, 5, ["end_user_upload"]):
+        with pytest.raises(MalformedTrustMetadata):
+            get_file_trust({"data": {"trust": {**FILE_TRUST, "source": source}}})
+
+
+def test_unrecognized_trust_lists_only_real_fields():
+    # paths an unrecognized object lists are not read: only data's own fields
+    record = _with(version=2, tainted_paths=["/ghost"])
+    assert get_untrusted_fields(record) == ["a/b", "body", "subject"]
+    data = {
+        **FILE_RECORD["data"],
+        "trust": {**FILE_TRUST, "version": 2, "tainted_paths": ["ghost"]},
+    }
+    assert get_untrusted_fields({"data": data}) == sorted(FILE_RECORD["data"])
+
+
+def _file_data(**changes):
+    return {**FILE_RECORD["data"], "trust": {**FILE_TRUST, **changes}}
+
+
+_REGION = FILE_TRUST["redacted"][0]
+_FLAG = FILE_TRUST["unreliable"][0]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        # every field Flux sends is required
+        *[
+            {**FILE_RECORD["data"], "trust": _without(FILE_TRUST, key)}
+            for key in FILE_TRUST
+        ],
+        *[_file_data(redacted=[_without(_REGION, key)]) for key in _REGION],
+        *[_file_data(unreliable=[_without(_FLAG, key)]) for key in _FLAG],
+        _file_data(upload=None),
+        _file_data(upload=123),
+        _file_data(unreliable=[{**_FLAG, "scope": {}}]),
+        _file_data(unreliable=[{**_FLAG, "lines": ["3"]}]),
+        _file_data(unreliable=[{**_FLAG, "lines": [True]}]),
+        _file_data(redacted=[{**_REGION, "boxes": [["0.2"]]}]),
+        _file_data(redacted=[{**_REGION, "boxes": [[True]]}]),
+        _file_data(redacted=[{**_REGION, "boxes": [[float("inf")]]}]),
+        _file_data(redacted=[{**_REGION, "boxes": [[float("nan")]]}]),
+        _file_data(redacted=[{**_REGION, "boxes": [{"secret": 1}]}]),
+    ],
+)
+def test_a_missing_or_malformed_file_trust_field_raises(data):
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": data})
+
+
+def test_box_coordinates_may_be_ints_or_floats():
+    data = _file_data(redacted=[{**_REGION, "boxes": [[0, 0.5, 1, 1.0]]}])
+    assert get_file_trust({"data": data}).redacted[0].boxes == [[0, 0.5, 1, 1.0]]
+    data = _file_data(unreliable=[{**_FLAG, "scope": None}])
+    assert get_file_trust({"data": data}).unreliable[0].scope is None
 
 
 @pytest.mark.parametrize(

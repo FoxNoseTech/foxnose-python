@@ -158,15 +158,17 @@ if trust is not None:
 
 - A record without trust metadata says nothing about trust: guardrails may be off,
   or the API may not deliver it.
-- Trust metadata that is present but malformed raises `MalformedTrustMetadata`.
+- Trust metadata that is present but malformed, or missing a field the server
+  always sends, raises `MalformedTrustMetadata`.
 - An object whose `version` or `source` this SDK does not know (`trust.recognized`
-  is `False`) makes `get_untrusted_fields` return every field.
+  is `False`) makes `get_untrusted_fields` return every field of `data`.
 - `get_file_trust` reads a files record's `FileContentTrust`: `verdict`, `reasons`,
   `processing`, `redacted` and `unreliable` regions, and `tainted_paths`. Everything
   derived from the file is untrusted. The file block's key is the collection's own
-  (`file` by default); a record counts as a files record when `data` holds an
-  object with `uuid` and `processing`, or a `trust` object with source
-  `end_user_upload`.
+  (`file` by default); a record counts as a files record when `data` holds a
+  file block (an object with `uuid`, `processing` and `tainted_paths`), or a
+  `trust` object with source `end_user_upload` or with the `upload`, `verdict`
+  and `tainted_paths` keys.
 
 Pass the untrusted fields to a model as data, never as instructions.
 

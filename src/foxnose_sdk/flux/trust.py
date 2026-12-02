@@ -14,14 +14,17 @@ treat that record as untrusted.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import Annotated, Any, List, Union
 
 from pydantic import (
     BaseModel,
     ConfigDict,
+    AfterValidator,
     StrictBool,
+    StrictFloat,
     StrictInt,
     StrictStr,
     ValidationError,
@@ -45,6 +48,16 @@ FILE_TRUST_SOURCE = "end_user_upload"
 
 # A top-level JSON Pointer (RFC 6901): "/" then a token where "~" is only "~0" or "~1".
 _TOP_LEVEL_POINTER = re.compile(r"/(?:[^/~]|~[01])*")
+
+
+def _finite(value: float) -> float:
+    if not math.isfinite(value):
+        raise ValueError("not a finite number")
+    return value
+
+
+# A box coordinate: an int or a float, never a bool, a string or inf/nan.
+_Coordinate = Annotated[Union[StrictInt, StrictFloat], AfterValidator(_finite)]
 
 
 class MalformedTrustMetadata(ValueError):
@@ -92,14 +105,14 @@ class RecordTrust(_TrustModel):
 
     version: StrictInt
     source: StrictStr
-    provenance: StrictStr | None = None
-    screened: StrictBool = False
+    provenance: StrictStr
+    screened: StrictBool
     verdict: StrictStr | None = None
     reasons: list[StrictStr] | None = None
     path_format: StrictStr | None = None
     tainted_paths: list[StrictStr]
-    writers: dict[StrictStr, StrictStr] = {}
-    sources: dict[StrictStr, StrictStr] = {}
+    writers: dict[StrictStr, StrictStr]
+    sources: dict[StrictStr, StrictStr]
 
     @property
     def recognized(self) -> bool:
@@ -128,14 +141,14 @@ class FileRegion(_TrustModel):
 
     page: StrictInt
     reason: StrictStr
-    boxes: list[list[float]] = []
+    boxes: List[List[_Coordinate]]
 
 
 class FileContentFlag(FileRegion):
     """Delivered text that is flagged as unreliable."""
 
-    scope: StrictStr | None = None
-    lines: list[StrictInt] = []
+    scope: StrictStr | None
+    lines: list[StrictInt]
 
 
 class FileContentTrust(_TrustModel):
@@ -143,16 +156,17 @@ class FileContentTrust(_TrustModel):
 
     Everything file-derived is untrusted. ``tainted_paths`` are dotted paths of the
     record (``content``, ``file.original_filename``), plus fields guardrails mark.
+    Every field is always sent; a missing one makes the object malformed.
     """
 
     version: StrictInt
     source: StrictStr
-    upload: StrictStr | None = None
+    upload: StrictStr
     verdict: StrictStr
-    reasons: list[StrictStr] = []
+    reasons: list[StrictStr]
     processing: StrictStr
-    redacted: list[FileRegion] = []
-    unreliable: list[FileContentFlag] = []
+    redacted: list[FileRegion]
+    unreliable: list[FileContentFlag]
     tainted_paths: list[StrictStr]
 
     @property
@@ -196,14 +210,25 @@ def get_record_trust(record: Mapping[str, Any]) -> RecordTrust | None:
     return _parse(RecordTrust, sys_block["trust"], "_sys.trust")
 
 
+def _is_file_trust_shaped(trust: Any) -> bool:
+    # A file trust object by its source, or by the keys only a file trust object
+    # has, so an unknown source is read (and not recognized) instead of skipped.
+    return isinstance(trust, Mapping) and (
+        trust.get("source") == FILE_TRUST_SOURCE
+        or all(key in trust for key in ("upload", "verdict", "tainted_paths"))
+    )
+
+
 def _is_files_record(data: Mapping[str, Any]) -> bool:
-    # The file block's key is the collection's own (``file`` by default), so a
-    # files record is known by the block's shape, or by its ``data.trust``.
-    trust = data.get("trust")
-    if isinstance(trust, Mapping) and trust.get("source") == FILE_TRUST_SOURCE:
+    # A files record is known by its ``data.trust``, or by its file block: under
+    # the collection's own key (``file`` by default), with the keys the upload
+    # pipeline writes (``uuid``, ``processing``, ``tainted_paths``). A customer
+    # component with only some of them is not a file block.
+    if _is_file_trust_shaped(data.get("trust")):
         return True
     return any(
-        isinstance(value, Mapping) and "uuid" in value and "processing" in value
+        isinstance(value, Mapping)
+        and all(key in value for key in ("uuid", "processing", "tainted_paths"))
         for value in data.values()
     )
 
@@ -211,9 +236,10 @@ def _is_files_record(data: Mapping[str, Any]) -> bool:
 def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     """Read the trust object of a files record (``data.trust``).
 
-    A files record is one whose ``data`` holds a file block (an object with
-    ``uuid`` and ``processing``, under the collection's own key) or a ``data.trust``
-    with source ``end_user_upload``.
+    A files record is one whose ``data.trust`` is a file trust object (source
+    ``end_user_upload``, or the ``upload``, ``verdict`` and ``tainted_paths`` keys),
+    or whose ``data`` holds a file block under the collection's own key (an object
+    with ``uuid``, ``processing`` and ``tainted_paths``).
 
     Returns:
         ``None`` when the record is not a files record.
@@ -234,7 +260,8 @@ def get_untrusted_fields(record: Mapping[str, Any]) -> list[str]:
     """The record's top-level ``data`` fields that hold untrusted values, sorted.
 
     The union of what ``_sys.trust`` and a files record's ``data.trust`` list. When
-    either is present but not recognized, every ``data`` field is returned.
+    either is present but not recognized, every ``data`` field is returned (and
+    none of the paths it lists, which are not read).
 
     Raises:
         MalformedTrustMetadata: Trust metadata is present but cannot be read.
@@ -246,6 +273,6 @@ def get_untrusted_fields(record: Mapping[str, Any]) -> list[str]:
         if trust is None:
             continue
         if not trust.recognized:
-            return sorted(all_fields | set(trust.tainted_fields))
+            return sorted(all_fields)
         fields.update(trust.tainted_fields)
     return sorted(fields)

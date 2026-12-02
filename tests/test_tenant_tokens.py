@@ -194,10 +194,26 @@ def test_a_key_of_another_curve_is_refused():
         sign_tenant_token(key, **BASE)
 
 
-def test_garbage_key_is_refused_without_quoting_it():
+@pytest.mark.parametrize(
+    "garbage",
+    [
+        "bm90IGEga2V5IGF0IGFsbA==",
+        "TOPSECRET\U0001f511TAIL",
+        "-----BEGIN PRIVATE KEY-----\nTOPSECRET\u00e9TAIL\n-----END PRIVATE KEY-----",
+        b"TOPSECRET\xffTAIL",
+    ],
+)
+def test_garbage_key_is_refused_without_quoting_it(garbage: Any):
     with pytest.raises(ValueError) as caught:
-        sign_tenant_token("bm90IGEga2V5IGF0IGFsbA==", **BASE)
-    assert "bm90IGEga2V5" not in str(caught.value)
+        sign_tenant_token(garbage, **BASE)
+    error = caught.value
+    secret = "bm90IGEga2V5" if "bm90" in str(garbage) else "TOPSECRET"
+    assert secret not in str(error)
+    assert secret not in repr(error)
+    assert secret not in repr(error.args)
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert not [v for v in vars(error).values() if secret in repr(v)]
 
 
 def test_generated_pair_signs_and_hides_the_private_key():

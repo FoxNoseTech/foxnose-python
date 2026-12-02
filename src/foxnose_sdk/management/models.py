@@ -1670,26 +1670,49 @@ class TenantSigningKeyCreated(TenantSigningKey):
 
     private_key: str | None = Field(default=None, repr=False)
 
+    @classmethod
+    def _hidden_error(
+        cls, error_type: str, loc: tuple[str, ...], **ctx: Any
+    ) -> ValidationError:
+        details = InitErrorDetails(type=error_type, loc=loc, input="[hidden]")
+        if ctx:
+            details["ctx"] = ctx
+        return ValidationError.from_exception_data(cls.__name__, [details])
+
     @model_validator(mode="wrap")
     @classmethod
     def _validate_without_private_key(cls, data: Any, handler: Any) -> Any:
         # Every other field is validated without the key, so no error input holds it.
-        if not isinstance(data, dict) or "private_key" not in data:
+        # Input that is not an object (such as the raw text of a response that is not
+        # JSON) may hold the key, so it is never quoted.
+        if isinstance(data, cls):
+            return handler(data)
+        if not isinstance(data, dict):
+            raise cls._hidden_error("model_type", (), class_name=cls.__name__)
+        if "private_key" not in data:
             return handler(data)
         rest = dict(data)
         secret = rest.pop("private_key")
         if secret is not None and not isinstance(secret, str):
-            raise ValidationError.from_exception_data(
-                cls.__name__,
-                [
-                    InitErrorDetails(
-                        type="string_type", loc=("private_key",), input="[hidden]"
-                    )
-                ],
-            )
+            raise cls._hidden_error("string_type", ("private_key",))
         created = handler(rest)
         created.private_key = secret
         return created
+
+    @classmethod
+    def model_validate_json(
+        cls, json_data: str | bytes | bytearray, **kwargs: Any
+    ) -> TenantSigningKeyCreated:
+        """Parse a JSON document; an error never quotes the document."""
+        try:
+            data = json.loads(json_data)
+            invalid = False
+        except ValueError:  # JSONDecodeError and UnicodeDecodeError
+            invalid = True
+        # Raised outside the ``except`` block: the decode error holds the document.
+        if invalid:
+            raise cls._hidden_error("json_invalid", (), error="invalid JSON")
+        return cls.model_validate(data, **kwargs)
 
 
 class TenantTokenRevocation(_TenantModel):

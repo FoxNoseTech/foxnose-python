@@ -1,9 +1,10 @@
 """Tenant tokens: sign ``fxt_`` tokens for one end user and keep them fresh.
 
 Your backend holds the private key of a tenant signing key and signs one token per
-end user and session. FoxNose stores only the public key. A token reads only the
-records under the owner records it names (its anchors) and the shared collections
-its signing key allows.
+end user and session. FoxNose stores only the public key. A token reaches only the
+records under the owner records it names (its anchors) and the shared collections its
+signing key allows, and reads, creates, updates and uploads there as far as the
+signing key's actions allow.
 
 Example::
 
@@ -319,8 +320,15 @@ def _not_a_token(detail: str) -> ValueError:
     return ValueError(f"mint must return a tenant token (fxt_...): {detail}")
 
 
+_ABSENT: Any = object()
+
+
 def _sorted_strings(value: Any, name: str) -> list[str] | None:
-    if value is None:
+    """A narrowing claim's values, sorted and unique; ``None`` when the claim is absent.
+
+    A claim that is present must be a list of strings: an explicit ``null`` is refused.
+    """
+    if value is _ABSENT:
         return None
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise _not_a_token(f"{name} is not a list of strings")
@@ -362,12 +370,12 @@ def _inspect_minted(token: str) -> _MintedToken:
         for a in anchors
     ):
         raise _not_a_token("anc is not a list of {c, r} strings")
-    apis = claims.get("apis")
-    if apis is not None:
+    apis = claims.get("apis", _ABSENT)
+    if apis is _ABSENT:
+        apis = None
+    else:
         if not isinstance(apis, dict):
             raise _not_a_token("apis is not an object")
-        if any(actions is None for actions in apis.values()):
-            raise _not_a_token("an apis entry is not a list of strings")
         apis = {
             prefix: _sorted_strings(actions, "an apis entry")
             for prefix, actions in sorted(apis.items())
@@ -379,8 +387,8 @@ def _inspect_minted(token: str) -> _MintedToken:
             "sub": claims["sub"],
             "anc": sorted({f"{a['c']}\u0000{a['r']}" for a in anchors}),
             "apis": apis,
-            "col": _sorted_strings(claims.get("col"), "col"),
-            "shr": _sorted_strings(claims.get("shr"), "shr"),
+            "col": _sorted_strings(claims.get("col", _ABSENT), "col"),
+            "shr": _sorted_strings(claims.get("shr", _ABSENT), "shr"),
         },
         sort_keys=True,
     )

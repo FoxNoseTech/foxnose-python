@@ -291,7 +291,7 @@ The grant is a credential: `repr()` leaves its tokens out, and it should stay ou
 
 ### Tenant tokens
 
-Your backend signs a short-lived token per end user; it reads only that user's records.
+Your backend signs a short-lived token per end user; it reaches only that user's records and the shared collections its signing key allows.
 
 ```python
 from foxnose_sdk import FluxClient, TenantTokenAuth, sign_tenant_token

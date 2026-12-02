@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import re
 from datetime import datetime
 from collections.abc import Callable, Sequence
 from typing import Any, Mapping, Union
@@ -283,14 +284,30 @@ def _signing_key_body(
     return body
 
 
-def _cutoff(value: datetime | str, name: str) -> str:
-    """A cutoff time: ``"now"``, an ISO 8601 string, or a timezone-aware datetime."""
+# An ISO 8601 timestamp with a UTC offset (``Z`` or ``+hh:mm``), extended or basic form.
+_TIMESTAMP_WITH_OFFSET = re.compile(
+    r"\d{4}-?\d{2}-?\d{2}T\d{2}(?::?\d{2}(?::?\d{2}(?:[.,]\d+)?)?)?"
+    r"(?:Z|[+-]\d{2}(?::?\d{2})?)",
+    re.IGNORECASE,
+)
+
+
+def _cutoff(value: datetime | str, name: str, *, allow_now: bool) -> str:
+    """A cutoff time: a timezone-aware datetime, an ISO 8601 string with a UTC
+    offset, or ``"now"`` where ``allow_now``."""
     if isinstance(value, datetime):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError(f"{name} must be timezone-aware")
         return value.isoformat()
     if not isinstance(value, str):
         raise TypeError(f"{name} must be a datetime or a string")
+    if allow_now and value == "now":
+        return value
+    if not _TIMESTAMP_WITH_OFFSET.fullmatch(value):
+        expected = '"now" or ' if allow_now else ""
+        raise ValueError(
+            f"{name} must be {expected}an ISO 8601 timestamp with a UTC offset"
+        )
     return value
 
 
@@ -303,7 +320,7 @@ def _signing_key_patch_body(
     if limits is not _UNSET:
         body["limits"] = None if limits is None else dict(limits)
     if not_before is not _UNSET:
-        body["not_before"] = _cutoff(not_before, "not_before")
+        body["not_before"] = _cutoff(not_before, "not_before", allow_now=True)
     if not body:
         raise ValueError("Pass at least one of description, limits and not_before")
     return body
@@ -324,7 +341,7 @@ def _revocation_body(
             raise ValueError(
                 "before must be a time; leave it out for 60 seconds from now"
             )
-        body["before"] = _cutoff(before, "before")
+        body["before"] = _cutoff(before, "before", allow_now=False)
     return body
 
 
@@ -3989,7 +4006,8 @@ class ManagementClient(_ManagementPathsMixin):
             jti: The token's ``jti``.
             sub: The end user's ``sub``. Their tokens with ``iat`` at or before
                 ``before`` are refused.
-            before: With ``sub`` only: a time at least 60 seconds ahead
+            before: With ``sub`` only: a time at least 60 seconds ahead, as a
+                timezone-aware ``datetime`` or an ISO 8601 string with an offset
                 (60 seconds from now by default).
         """
         body = _revocation_body(jti=jti, sub=sub, before=before)
@@ -4020,7 +4038,7 @@ class ManagementClient(_ManagementPathsMixin):
         Args:
             rpm_per_subject: Requests per minute for one end user.
             rpm_per_anchor: Requests per minute for one owner record.
-            uploads_per_subject_per_hour: Stored; tenant tokens cannot upload.
+            uploads_per_subject_per_hour: Upload starts per hour for one end user.
         """
         body = {
             "rpm_per_subject": rpm_per_subject,
@@ -7033,7 +7051,8 @@ class AsyncManagementClient(_ManagementPathsMixin):
             jti: The token's ``jti``.
             sub: The end user's ``sub``. Their tokens with ``iat`` at or before
                 ``before`` are refused.
-            before: With ``sub`` only: a time at least 60 seconds ahead
+            before: With ``sub`` only: a time at least 60 seconds ahead, as a
+                timezone-aware ``datetime`` or an ISO 8601 string with an offset
                 (60 seconds from now by default).
         """
         body = _revocation_body(jti=jti, sub=sub, before=before)
@@ -7064,7 +7083,7 @@ class AsyncManagementClient(_ManagementPathsMixin):
         Args:
             rpm_per_subject: Requests per minute for one end user.
             rpm_per_anchor: Requests per minute for one owner record.
-            uploads_per_subject_per_hour: Stored; tenant tokens cannot upload.
+            uploads_per_subject_per_hour: Upload starts per hour for one end user.
         """
         body = {
             "rpm_per_subject": rpm_per_subject,

@@ -761,6 +761,22 @@ def _never(request):  # pragma: no cover - the call must not reach the wire
             ),
             "timezone-aware",
         ),
+        *[
+            (
+                lambda c, v=value: c.update_tenant_signing_key(KID, not_before=v),
+                '"now" or an ISO 8601 timestamp with a UTC offset',
+            )
+            for value in ["", "tomorrow", "NOW", "2026-12-01T10:00:00", "2026-12-01"]
+        ],
+        *[
+            (
+                lambda c, v=value: c.add_tenant_token_revocation(
+                    KID, sub="u", before=v
+                ),
+                "an ISO 8601 timestamp with a UTC offset",
+            )
+            for value in ["", "yesterday", "2026-12-01T10:00:00", "2026-12-01"]
+        ],
         (lambda c: c.add_tenant_token_revocation(KID), "exactly one"),
         (
             lambda c: c.add_tenant_token_revocation(KID, jti="j" * 16, sub="u"),
@@ -872,8 +888,60 @@ async def test_a_failed_create_response_does_not_carry_the_private_key(is_async)
             ),
             client,
         )
-    assert PRIVATE not in str(caught.value) + repr(caught.value.errors())
-    assert PRIVATE not in caught.value.json()
+    _assert_no_private_key(caught.value)
+
+
+def _assert_no_private_key(error: BaseException) -> None:
+    assert isinstance(error, ValidationError)
+    assert PRIVATE not in str(error) + repr(error.errors()) + error.json()
+    assert error.__context__ is None and error.__cause__ is None
+
+
+# A body that is not JSON, or JSON that is not an object, reaches the model as raw text
+# or as a list: it may hold the key and is never quoted.
+UNREADABLE_BODIES = [
+    f'{{"kid": "{KID}", "private_key": "{PRIVATE}", '.encode(),
+    f'"{PRIVATE}"'.encode(),
+    f'["{PRIVATE}"]'.encode(),
+]
+
+
+@both
+@pytest.mark.parametrize("body", UNREADABLE_BODIES, ids=["truncated", "string", "list"])
+async def test_an_unreadable_create_response_does_not_carry_the_private_key(
+    is_async, body
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            201, content=body, headers={"Content-Type": "application/json"}
+        )
+
+    client = management_client(handler, is_async=is_async)
+    with pytest.raises(ValidationError) as caught:
+        await run(
+            lambda c: c.create_tenant_signing_key(
+                parent_key="p", anchor_collections=[COL], apis={}, generate=True
+            ),
+            client,
+        )
+    _assert_no_private_key(caught.value)
+
+
+@pytest.mark.parametrize(
+    "body", [*UNREADABLE_BODIES, b"\xff" + PRIVATE.encode()], ids=str
+)
+def test_model_validate_json_does_not_quote_an_unreadable_document(body):
+    with pytest.raises(ValidationError) as caught:
+        TenantSigningKeyCreated.model_validate_json(body)
+    _assert_no_private_key(caught.value)
+
+
+def test_model_validate_json_reads_a_create_response():
+    created = TenantSigningKeyCreated.model_validate_json(
+        json.dumps({**KEY, "private_key": PRIVATE})
+    )
+    assert created.private_key == PRIVATE
+    assert created.kid == KEY["kid"]
 
 
 def test_a_public_key_create_has_no_private_key():

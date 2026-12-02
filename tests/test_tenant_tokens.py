@@ -277,19 +277,40 @@ def test_a_mint_for_another_end_user_is_refused_and_the_cached_token_kept():
     assert len(calls) == 2
 
 
-def test_a_null_apis_entry_in_a_minted_token_is_refused():
+@pytest.mark.parametrize(
+    ("claim", "message"),
+    [
+        ({"apis": {"support": None}}, "apis"),
+        ({"apis": None}, "apis"),
+        ({"col": None}, "col"),
+        ({"shr": None}, "shr"),
+    ],
+)
+def test_a_null_narrowing_claim_in_a_minted_token_is_refused(claim, message):
     clock = [float(NOW)]
     good = sign_tenant_token(PRIVATE, **BASE)
     header, _, signature = good[4:].split(".")
-    claims = {**_decode(good)[1], "apis": {"support": None}}
+    claims = {**_decode(good)[1], **claim}
     payload = (
         base64.urlsafe_b64encode(json.dumps(claims).encode()).rstrip(b"=").decode()
     )
-    results = iter([good, f"fxt_{header}.{payload}.{signature}"])
+    forged = f"fxt_{header}.{payload}.{signature}"
+
+    # As the first token: refused, nothing is sent.
+    sent: list[httpx.Request] = []
+    transport = httpx.MockTransport(lambda r: sent.append(r) or httpx.Response(200))
+    first = TenantTokenAuth(lambda: forged, clock=lambda: clock[0])
+    with httpx.Client(transport=transport, auth=first) as client:
+        with pytest.raises(ValueError, match=message):
+            client.get("https://x/")
+    assert sent == []
+
+    # As a refresh: refused, the cached token is kept.
+    results = iter([good, forged])
     auth = TenantTokenAuth(lambda: next(results), clock=lambda: clock[0])
-    auth.token()
+    assert auth.token() == good
     clock[0] = NOW + 899
-    with pytest.raises(ValueError, match="apis"):
+    with pytest.raises(ValueError, match=message):
         auth.token()
 
 

@@ -289,6 +289,41 @@ status = flux.get_upload_status("tickets/tk_8f2c91/attachments", grant.upload_id
 
 The grant is a credential: `repr()` leaves its tokens out, and it should stay out of logs. Flux status answers only the Flux key that started the upload, so a link made through the Management API is read with `get_upload_link`. See the [Management client](https://foxnose-python.readthedocs.io/en/latest/management-client/#files) and [Flux client](https://foxnose-python.readthedocs.io/en/latest/flux-client/#file-uploads) guides.
 
+### Tenant tokens
+
+Your backend signs a short-lived token per end user; it reaches only that user's records and the shared collections its signing key allows.
+
+```python
+from foxnose_sdk import FluxClient, TenantTokenAuth, sign_tenant_token
+
+def mint() -> str:
+    return sign_tenant_token(
+        private_key,                       # of a tenant signing key
+        kid="tsk_Q7m2xPz9aLwK",
+        environment_key="7c9h4pwu",
+        sub="user-4821",
+        anchors=[("a8Lq3vNm2xKp", "cust-4821")],
+    )
+
+flux = FluxClient(base_url="https://7c9h4pwu.fxns.io", api_prefix="support", auth=TenantTokenAuth(mint))
+```
+
+`TenantTokenAuth` mints a new token before expiry and works with MCP clients too. Signing keys, revocations and tenant limits run through the Management client. See the [authentication guide](https://foxnose-python.readthedocs.io/en/latest/authentication/#tenant-tokens).
+
+### Guardrails and trust metadata
+
+```python
+from foxnose_sdk import get_untrusted_fields
+
+record = flux.get_resource("tickets", "refund-4821")
+untrusted = get_untrusted_fields(record)  # fields written by end users or agents
+
+management.list_held_revisions("tickets", status="needs_review")
+management.mark_resource_reviewed("tickets", "refund-4821")
+```
+
+See [trust metadata](https://foxnose-python.readthedocs.io/en/latest/flux-client/#trust-metadata) and the [guardrails calls](https://foxnose-python.readthedocs.io/en/latest/management-client/#guardrails).
+
 ## Development
 
 ```bash

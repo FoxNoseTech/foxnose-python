@@ -10,6 +10,16 @@ from .models import (
     VectorFieldSearch,
     VectorSearch,
 )
+from .trust import (
+    FileContentFlag,
+    FileContentTrust,
+    FileRegion,
+    MalformedTrustMetadata,
+    RecordTrust,
+    get_file_trust,
+    get_record_trust,
+    get_untrusted_fields,
+)
 
 __all__ = [
     "FluxClient",
@@ -23,4 +33,12 @@ __all__ = [
     "UploadSignature",
     "UploadStatus",
     "UploadFileStatus",
+    "RecordTrust",
+    "FileContentTrust",
+    "FileRegion",
+    "FileContentFlag",
+    "MalformedTrustMetadata",
+    "get_record_trust",
+    "get_file_trust",
+    "get_untrusted_fields",
 ]

@@ -61,6 +61,15 @@ def _upload_status_headers(status_token: str | None) -> dict[str, str] | None:
     return None if status_token is None else {"X-Upload-Status-Token": status_token}
 
 
+def _write_body(
+    data: Mapping[str, Any], provenance: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    body: dict[str, Any] = {"data": dict(data)}
+    if provenance is not None:
+        body["provenance"] = dict(provenance)
+    return body
+
+
 class FluxClient:
     """Synchronous client for Flux delivery APIs."""
 
@@ -142,6 +151,7 @@ class FluxClient:
         data: Mapping[str, Any],
         *,
         key: str | None = None,
+        provenance: Mapping[str, Any] | None = None,
     ) -> Any:
         """Create a resource in a collection and publish it immediately.
 
@@ -151,6 +161,8 @@ class FluxClient:
             data: The resource document (a JSON object).
             key: Optional external identifier for deduplication. Reusing a key
                 that already exists raises :class:`ExternalIdConflict`.
+            provenance: Declares untrusted content for the collection's guardrails:
+                ``{"untrusted_fields": ["body"], "source": "support-inbox"}``.
 
         Returns:
             The parsed response mapping with ``resource_key``, ``revision_key``,
@@ -168,6 +180,8 @@ class FluxClient:
         body: dict[str, Any] = {"data": dict(data)}
         if key is not None:
             body["key"] = key
+        if provenance is not None:
+            body["provenance"] = dict(provenance)
         return self._transport.request(
             "POST", path, json_body=body, allow_retries=False
         )
@@ -177,11 +191,14 @@ class FluxClient:
         folder_path: str,
         resource_key: str,
         data: Mapping[str, Any],
+        *,
+        provenance: Mapping[str, Any] | None = None,
     ) -> Any:
         """Replace a resource's document and publish a new revision.
 
         This is a full-document replace, not a partial merge: fields absent from
-        ``data`` are removed from the stored resource.
+        ``data`` are removed from the stored resource. ``provenance`` declares
+        untrusted fields as on :meth:`create_resource`.
 
         Returns:
             The parsed response mapping with ``resource_key``, ``revision_key``,
@@ -197,7 +214,7 @@ class FluxClient:
         """
         path = self._build_path(folder_path, suffix=f"/{resource_key}/")
         return self._transport.request(
-            "PUT", path, json_body={"data": dict(data)}, allow_retries=False
+            "PUT", path, json_body=_write_body(data, provenance), allow_retries=False
         )
 
     def create_upload_signature(
@@ -520,6 +537,7 @@ class AsyncFluxClient:
         data: Mapping[str, Any],
         *,
         key: str | None = None,
+        provenance: Mapping[str, Any] | None = None,
     ) -> Any:
         """Create a resource in a collection and publish it immediately.
 
@@ -529,6 +547,8 @@ class AsyncFluxClient:
             data: The resource document (a JSON object).
             key: Optional external identifier for deduplication. Reusing a key
                 that already exists raises :class:`ExternalIdConflict`.
+            provenance: Declares untrusted content for the collection's guardrails:
+                ``{"untrusted_fields": ["body"], "source": "support-inbox"}``.
 
         Returns:
             The parsed response mapping with ``resource_key``, ``revision_key``,
@@ -546,6 +566,8 @@ class AsyncFluxClient:
         body: dict[str, Any] = {"data": dict(data)}
         if key is not None:
             body["key"] = key
+        if provenance is not None:
+            body["provenance"] = dict(provenance)
         return await self._transport.arequest(
             "POST", path, json_body=body, allow_retries=False
         )
@@ -555,11 +577,14 @@ class AsyncFluxClient:
         folder_path: str,
         resource_key: str,
         data: Mapping[str, Any],
+        *,
+        provenance: Mapping[str, Any] | None = None,
     ) -> Any:
         """Replace a resource's document and publish a new revision.
 
         This is a full-document replace, not a partial merge: fields absent from
-        ``data`` are removed from the stored resource.
+        ``data`` are removed from the stored resource. ``provenance`` declares
+        untrusted fields as on :meth:`create_resource`.
 
         Returns:
             The parsed response mapping with ``resource_key``, ``revision_key``,
@@ -575,7 +600,7 @@ class AsyncFluxClient:
         """
         path = self._build_path(folder_path, suffix=f"/{resource_key}/")
         return await self._transport.arequest(
-            "PUT", path, json_body={"data": dict(data)}, allow_retries=False
+            "PUT", path, json_body=_write_body(data, provenance), allow_retries=False
         )
 
     async def create_upload_signature(

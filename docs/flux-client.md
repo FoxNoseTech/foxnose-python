@@ -169,14 +169,14 @@ if trust is not None:
   `[x0, y0, x1, y1]` fractions of the page, and a flag's `scope` is `line`, `page`
   or `region`. The file block's key is the
   collection's own (`file` by default); a record counts as a files record when
-  `data` holds a file block (`file` with `uuid` and `processing`, an object under
+  `data` holds a file block (`file` with `processing`, an object under
   another key with `uuid`, `processing` and `tainted_paths`, or an object with
   `processing` whose `uuid` is `data.trust.upload`), or a `trust` object with
   source `end_user_upload`. `upload` is the file block's `uuid`; a files record
   without its file block is malformed.
 - A record trust object carries `verdict` and `reasons` together (a screened
   revision) or neither, a verdict when `screened` is true, and one writer per
-  tainted path.
+  tainted path; with `provenance` `unknown` it lists no paths.
 
 Pass the untrusted fields to a model as data, never as instructions.
 

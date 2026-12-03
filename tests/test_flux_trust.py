@@ -383,8 +383,49 @@ def test_an_unknown_provenance_is_not_recognized(provenance):
     record = _with(provenance=provenance)
     assert not get_record_trust(record).recognized
     assert get_untrusted_fields(record) == ["a/b", "body", "subject"]
-    for known in ("recorded", "unknown"):
-        assert get_record_trust(_with(provenance=known)).recognized
+    assert get_record_trust(_with(provenance="recorded")).recognized
+    empty = _with(provenance="unknown", tainted_paths=[], writers={}, sources={})
+    assert get_record_trust(empty).recognized
+    assert get_untrusted_fields(empty) == []
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},  # the fixture's tainted path, writer and source
+        {"writers": {}, "sources": {}},
+        {"tainted_paths": [], "sources": {}},
+        {"tainted_paths": [], "writers": {}, "sources": {"/body": "x"}},
+    ],
+    ids=str,
+)
+def test_unknown_provenance_with_paths_is_malformed(changes):
+    # core lists no paths, writers or sources when the writers were not recorded
+    record = _with(provenance="unknown", **changes)
+    with pytest.raises(MalformedTrustMetadata):
+        get_record_trust(record)
+    with pytest.raises(MalformedTrustMetadata):
+        get_untrusted_fields(record)
+
+
+@pytest.mark.parametrize("uuid", [None, 123, "", "absent"], ids=str)
+@pytest.mark.parametrize("trust", ["absent", None, "x", "ok"], ids=str)
+def test_a_default_file_block_without_a_uuid_is_still_a_files_record(uuid, trust):
+    # ``file`` with processing marks a files record whatever its uuid, so a
+    # missing or malformed uuid or trust fails closed instead of reading as plain
+    block = {"processing": "storage_only", "original_filename": "x.pdf"}
+    if uuid != "absent":
+        block["uuid"] = uuid
+    data = {"file": block, "label": "x"}
+    if trust != "absent":
+        data["trust"] = FILE_TRUST if trust == "ok" else trust
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": data})
+    with pytest.raises(MalformedTrustMetadata):
+        get_untrusted_fields({"data": data})
+    # another key still needs uuid, processing and tainted_paths
+    other = {"asset": block, "label": "x"}
+    assert get_file_trust({"data": other}) is None
 
 
 def test_unrecognized_trust_lists_only_real_fields():

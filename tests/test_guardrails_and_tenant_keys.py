@@ -30,8 +30,10 @@ from foxnose_sdk.management.models import (
     HeldRevisionDecision,
     HeldRevisionList,
     MarkReviewedResult,
+    ResourceGuardrailsSummary,
     ResourceSummary,
     RevisionGuardrails,
+    RevisionGuardrailsSummary,
     RevisionSummary,
     TenantLimits,
     TenantSigningKey,
@@ -1109,6 +1111,54 @@ def test_revision_guardrails_typed_reader():
     )
     assert revision.guardrails_summary.tainted_paths == ["/body"]
     assert revision.guardrails_summary.verdict == "clean"
+
+
+REVISION_SUMMARY = {
+    "untrusted": True,
+    "needs_review": False,
+    "tainted_paths": ["/body"],
+    "state": "done",
+    "review_state": "none",
+    "verdict": "clean",
+    "reason": "",
+    "reasons": [],
+    "held": False,
+    "untrusted_fields": [UNTRUSTED_FIELD],
+}
+
+
+@pytest.mark.parametrize(
+    "model, summary, key",
+    [
+        *[
+            (ResourceGuardrailsSummary, RECORD_SUMMARY, key)
+            for key in ("untrusted", "needs_review", "held", "untrusted_fields")
+        ],
+        *[
+            (RevisionGuardrailsSummary, REVISION_SUMMARY, key)
+            for key in (
+                "untrusted",
+                "needs_review",
+                "held",
+                "tainted_paths",
+                "reasons",
+                "untrusted_fields",
+            )
+        ],
+    ],
+)
+def test_a_summary_without_a_security_field_does_not_validate(model, summary, key):
+    # missing or null must not read as "trusted" / "nothing tainted"
+    with pytest.raises(ValidationError):
+        model.model_validate({k: v for k, v in summary.items() if k != key})
+    with pytest.raises(ValidationError):
+        model.model_validate({**summary, key: None})
+    if key in ("untrusted", "needs_review", "held"):
+        for wrong in ("false", 0, 1):
+            with pytest.raises(ValidationError):
+                model.model_validate({**summary, key: wrong})
+    # the nullable strings may be absent
+    model.model_validate({k: v for k, v in summary.items() if k != "verdict"})
 
 
 def test_sync_and_async_clients_have_the_same_new_methods():

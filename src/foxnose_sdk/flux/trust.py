@@ -154,6 +154,10 @@ class RecordTrust(_TrustModel):
         tainted = set(self.tainted_paths)
         if set(self.writers) != tainted or not set(self.sources) <= tainted:
             raise ValueError("writers and sources are keyed by the tainted paths")
+        # Writers not recorded: no path is known to be tainted (and so, by the
+        # check above, no writer or source).
+        if self.provenance == "unknown" and self.tainted_paths:
+            raise ValueError("an object of unknown provenance lists no paths")
         return self
 
     @property
@@ -262,17 +266,20 @@ def get_record_trust(record: Mapping[str, Any]) -> RecordTrust | None:
 
 def _file_blocks(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     # The objects of ``data`` that are a file block on their own: ``file`` (the
-    # default key) with ``uuid`` and ``processing``, which a storage-only block
-    # also has, or one under any key with the ``tainted_paths`` an agent-ready
-    # block adds. A customer component elsewhere with only ``uuid`` and
-    # ``processing`` is not a file block.
+    # default key) with ``processing``, which a storage-only block also has (a
+    # missing ``uuid`` then leaves ``upload`` unbound: malformed, not skipped), or
+    # one under any key with the ``uuid`` and ``tainted_paths`` an agent-ready block
+    # adds. A customer component elsewhere with only ``uuid`` and ``processing`` is
+    # not a file block.
     return [
         value
         for key, value in data.items()
         if isinstance(value, Mapping)
-        and "uuid" in value
         and "processing" in value
-        and (key == DEFAULT_FILE_BLOCK_KEY or "tainted_paths" in value)
+        and (
+            key == DEFAULT_FILE_BLOCK_KEY
+            or ("uuid" in value and "tainted_paths" in value)
+        )
     ]
 
 
@@ -309,9 +316,8 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     """Read the trust object of a files record (``data.trust``).
 
     A files record is one whose ``data.trust`` has source ``end_user_upload``, or
-    whose ``data`` holds its file block: ``file`` with ``uuid`` and ``processing``,
-    an object under another key with ``uuid``, ``processing`` and
-    ``tainted_paths``, or an object with ``processing`` whose ``uuid`` is
+    whose ``data`` holds its file block: ``file`` with ``processing``, an object
+    under another key with ``uuid``, ``processing`` and ``tainted_paths``, or an object with ``processing`` whose ``uuid`` is
     ``data.trust.upload``. ``upload`` names the uuid of the file block, which a
     files record always has.
 

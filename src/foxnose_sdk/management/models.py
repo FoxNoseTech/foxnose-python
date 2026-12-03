@@ -8,6 +8,8 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictBool,
+    StrictStr,
     ValidationError,
     field_validator,
     model_validator,
@@ -1771,32 +1773,38 @@ class GuardrailsUntrustedField(_GuardrailsModel):
 
 
 class ResourceGuardrailsSummary(_GuardrailsModel):
-    """A record's trust summary: its current revision, and whether one is held."""
+    """A record's trust summary: its current revision, and whether one is held.
 
-    untrusted: bool = False
-    needs_review: bool = False
+    ``untrusted``, ``needs_review``, ``held`` and ``untrusted_fields`` are always
+    sent; a summary without one, or with ``null``, does not validate.
+    """
+
+    untrusted: StrictBool
+    needs_review: StrictBool
     verdict: str | None = None
-    held: bool = False
-    untrusted_fields: list[GuardrailsUntrustedField] = []
+    held: StrictBool
+    untrusted_fields: list[GuardrailsUntrustedField]
 
 
 class RevisionGuardrailsSummary(_GuardrailsModel):
     """A revision's trust summary.
 
     ``held`` says the revision was written held for screening; ``reason`` is the
-    reject reason; ``reasons`` are the codes behind the verdict.
+    reject reason; ``reasons`` are the codes behind the verdict. The boolean and
+    list fields are always sent; a summary without one, or with ``null``, does not
+    validate.
     """
 
-    untrusted: bool = False
-    needs_review: bool = False
-    tainted_paths: list[str] = []
+    untrusted: StrictBool
+    needs_review: StrictBool
+    tainted_paths: list[StrictStr]
     state: str | None = None
     review_state: str | None = None
     verdict: str | None = None
     reason: str | None = None
-    reasons: list[str] = []
-    held: bool = False
-    untrusted_fields: list[GuardrailsUntrustedField] = []
+    reasons: list[StrictStr]
+    held: StrictBool
+    untrusted_fields: list[GuardrailsUntrustedField]
 
 
 class GuardrailsPolicySettings(_GuardrailsModel):

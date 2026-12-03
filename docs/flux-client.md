@@ -172,8 +172,9 @@ if trust is not None:
   `data` holds a file block (`file` with `processing`, an object under
   another key with `uuid`, `processing` and `tainted_paths`, or an object with
   `processing` whose `uuid` is `data.trust.upload`), or a `trust` object with
-  source `end_user_upload`. `upload` is the file block's `uuid`; a files record
-  without its file block is malformed.
+  source `end_user_upload`. `upload` is the file block's `uuid`, and `processing`
+  is `agent_ready` exactly when the block's is; a files record without its file
+  block is malformed.
 - A record trust object carries `verdict` and `reasons` together (a screened
   revision) or neither, a verdict when `screened` is true, and one writer per
   tainted path; with `provenance` `unknown` it lists no paths.

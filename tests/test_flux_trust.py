@@ -364,7 +364,7 @@ def test_a_storage_only_block_under_the_collections_own_key_binds_its_upload():
 def test_a_bound_block_under_the_collections_own_key_marks_a_files_record():
     # an unknown source is still read when the block it names is there
     block = {"uuid": "9b1e5c3a", "processing": "storage_only"}
-    trust = {**FILE_TRUST, "source": "future_source"}
+    trust = {**FILE_TRUST, "source": "future_source", "processing": "storage_only"}
     data = {"scan": block, "trust": trust, "label": "x"}
     assert not get_file_trust({"data": data}).recognized
     assert get_untrusted_fields({"data": data}) == ["label", "scan", "trust"]
@@ -376,6 +376,32 @@ def test_a_bound_block_under_the_collections_own_key_marks_a_files_record():
     alone = {"trust": {**FILE_TRUST, "uuid": FILE_TRUST["upload"]}}
     with pytest.raises(MalformedTrustMetadata):
         get_file_trust({"data": alone})
+
+
+@pytest.mark.parametrize(
+    "block_processing, trust_processing, consistent",
+    [
+        ("agent_ready", "agent_ready", True),
+        ("storage_only", "storage_only", True),
+        ("pending", "storage_only", True),  # Flux: anything else is storage_only
+        ("agent_ready", "storage_only", False),
+        ("storage_only", "agent_ready", False),
+        ("pending", "agent_ready", False),
+    ],
+)
+def test_trust_processing_must_match_the_file_block(
+    block_processing, trust_processing, consistent
+):
+    data = copy.deepcopy(FILE_RECORD["data"])
+    data["file"]["processing"] = block_processing
+    data["trust"] = {**FILE_TRUST, "processing": trust_processing}
+    if consistent:
+        assert get_file_trust({"data": data}).processing == trust_processing
+    else:
+        with pytest.raises(MalformedTrustMetadata):
+            get_file_trust({"data": data})
+        with pytest.raises(MalformedTrustMetadata):
+            get_untrusted_fields({"data": data})
 
 
 @pytest.mark.parametrize("provenance", ["recored", "", "RECORDED"])

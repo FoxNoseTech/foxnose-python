@@ -283,21 +283,21 @@ def _file_blocks(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     ]
 
 
-def _has_bound_block(data: Mapping[str, Any], upload: Any) -> bool:
-    # Whether an object of ``data`` with ``processing`` has ``upload`` as its
-    # string ``uuid``: the block ``data.trust`` names, under any key (a
-    # storage-only block under the collection's own key has no tainted_paths).
-    return (
-        isinstance(upload, str)
-        and bool(upload)
-        and any(
-            isinstance(value, Mapping)
+def _bound_block(data: Mapping[str, Any], upload: Any) -> Mapping[str, Any] | None:
+    # The object of ``data`` with ``processing`` whose string ``uuid`` is
+    # ``upload``: the block ``data.trust`` names, under any key (a storage-only
+    # block under the collection's own key has no tainted_paths).
+    if not isinstance(upload, str) or not upload:
+        return None
+    for key, value in data.items():
+        if (
+            key != "trust"
+            and isinstance(value, Mapping)
             and "processing" in value
             and value.get("uuid") == upload
-            for key, value in data.items()
-            if key != "trust"
-        )
-    )
+        ):
+            return value
+    return None
 
 
 def _is_files_record(data: Mapping[str, Any]) -> bool:
@@ -308,7 +308,10 @@ def _is_files_record(data: Mapping[str, Any]) -> bool:
     return (
         (isinstance(trust, Mapping) and trust.get("source") == FILE_TRUST_SOURCE)
         or bool(_file_blocks(data))
-        or (isinstance(trust, Mapping) and _has_bound_block(data, trust.get("upload")))
+        or (
+            isinstance(trust, Mapping)
+            and _bound_block(data, trust.get("upload")) is not None
+        )
     )
 
 
@@ -319,7 +322,8 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     whose ``data`` holds its file block: ``file`` with ``processing``, an object
     under another key with ``uuid``, ``processing`` and ``tainted_paths``, or an object with ``processing`` whose ``uuid`` is
     ``data.trust.upload``. ``upload`` names the uuid of the file block, which a
-    files record always has.
+    files record always has, and ``processing`` is ``agent_ready`` exactly when
+    the block's is.
 
     Returns:
         ``None`` when the record is not a files record.
@@ -334,8 +338,17 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     if "trust" not in data:
         raise MalformedTrustMetadata("a files record has no data.trust")
     trust = _parse(FileContentTrust, data["trust"], "data.trust")
-    if not _has_bound_block(data, trust.upload):
+    block = _bound_block(data, trust.upload)
+    if block is None:
         raise MalformedTrustMetadata("data.trust.upload is not a file block's uuid")
+    # Flux reports agent_ready exactly when the block is agent_ready (a processing
+    # this SDK does not know is left to ``recognized``).
+    if trust.processing in FILE_PROCESSING and (
+        (block["processing"] == "agent_ready") != (trust.processing == "agent_ready")
+    ):
+        raise MalformedTrustMetadata(
+            "data.trust.processing disagrees with the file block"
+        )
     return trust
 
 

@@ -137,15 +137,27 @@ class RecordTrust(_TrustModel):
     sources: dict[StrictStr, StrictStr]
 
     @model_validator(mode="after")
-    def _verdict_with_reasons(self) -> RecordTrust:
-        # A screened revision carries both; one without the other is truncated.
+    def _consistent(self) -> RecordTrust:
+        # A screened revision carries verdict and reasons together (absent, never
+        # null), and ``screened`` only with them; one alone is truncated.
+        sent = self.model_fields_set
+        if ("verdict" in sent and self.verdict is None) or (
+            "reasons" in sent and self.reasons is None
+        ):
+            raise ValueError("verdict and reasons are absent or set")
         if (self.verdict is None) != (self.reasons is None):
             raise ValueError("verdict and reasons come together")
+        if self.screened and self.verdict is None:
+            raise ValueError("a screened object has a verdict")
+        # One writer per tainted path; a source only for a tainted path.
+        tainted = set(self.tainted_paths)
+        if set(self.writers) != tainted or not set(self.sources) <= tainted:
+            raise ValueError("writers and sources are keyed by the tainted paths")
         return self
 
     @property
     def recognized(self) -> bool:
-        """Whether this SDK knows the object's version and source.
+        """Whether this SDK knows the object's version, source, path format and verdict.
 
         Treat a record whose trust is not recognized as untrusted as a whole.
         """
@@ -153,6 +165,7 @@ class RecordTrust(_TrustModel):
             self.version == 1
             and self.source == RECORD_TRUST_SOURCE
             and self.path_format == "json_pointer"
+            and (self.verdict is None or self.verdict in FILE_VERDICTS)
         )
 
     @property
@@ -301,7 +314,11 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     if "trust" not in data:
         raise MalformedTrustMetadata("a files record has no data.trust")
     trust = _parse(FileContentTrust, data["trust"], "data.trust")
-    uploads = {str(block.get("uuid") or "") for block in _file_blocks(data)}
+    uploads = {
+        block["uuid"]
+        for block in _file_blocks(data)
+        if isinstance(block["uuid"], str) and block["uuid"]
+    }
     if trust.upload not in uploads:
         raise MalformedTrustMetadata("data.trust.upload is not a file block's uuid")
     return trust

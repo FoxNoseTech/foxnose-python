@@ -104,6 +104,34 @@ def test_a_verdict_without_reasons_or_reasons_without_a_verdict_is_malformed(mis
             get_record_trust(record)
 
 
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"screened": False, "verdict": None, "reasons": None},
+        {"screened": True, "verdict": None, "reasons": None},
+        {"writers": {}},
+        {"writers": {"/body": "mcp_agent"}},
+        {"writers": {**TRUST["writers"], "/other": "mcp_agent"}},
+        {"sources": {"/other": "s"}},
+    ],
+    ids=str,
+)
+def test_inconsistent_record_trust_is_malformed(changes):
+    record = copy.deepcopy(RECORD)
+    record["_sys"]["trust"].update(changes)
+    for key in [k for k, v in changes.items() if v is None and k != "screened"]:
+        if changes.get("screened"):
+            del record["_sys"]["trust"][key]
+    with pytest.raises(MalformedTrustMetadata):
+        get_record_trust(record)
+
+
+def test_an_unknown_record_verdict_is_not_recognized():
+    record = _with(verdict="trusted", reasons=[])
+    assert not get_record_trust(record).recognized
+    assert get_untrusted_fields(record) == ["a/b", "body", "subject"]
+
+
 def test_provenance_mode_object_without_verdict():
     trust = {k: v for k, v in TRUST.items() if k not in ("verdict", "reasons")}
     parsed = get_record_trust(
@@ -240,6 +268,15 @@ def test_a_storage_only_file_block_without_its_trust_is_malformed():
     assert get_untrusted_fields({"data": {"file": block, "trust": trust}}) == ["file"]
 
 
+@pytest.mark.parametrize("uuid", [123, None, "", ["9b1e5c3a"]], ids=str)
+def test_a_file_block_with_a_malformed_uuid_binds_no_upload(uuid):
+    data = copy.deepcopy(FILE_RECORD["data"])
+    data["file"]["uuid"] = uuid
+    data["trust"] = {**FILE_TRUST, "upload": "" if uuid in (None, "") else str(uuid)}
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": data})
+
+
 @pytest.mark.parametrize("upload", ["", "other-upload", "9B1E5C3A"])
 def test_an_upload_that_is_not_the_file_blocks_uuid_is_malformed(upload):
     with pytest.raises(MalformedTrustMetadata):
@@ -288,7 +325,9 @@ def test_a_truncated_file_trust_object_with_an_unknown_source_is_refused(key):
 
 def test_unrecognized_trust_lists_only_real_fields():
     # paths an unrecognized object lists are not read: only data's own fields
-    record = _with(version=2, tainted_paths=["/ghost"])
+    record = _with(
+        version=2, tainted_paths=["/ghost"], writers={"/ghost": "x"}, sources={}
+    )
     assert get_untrusted_fields(record) == ["a/b", "body", "subject"]
     data = {
         **FILE_RECORD["data"],

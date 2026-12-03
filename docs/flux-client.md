@@ -175,7 +175,8 @@ if trust is not None:
   `unreliable` and `tainted_paths` keys. `upload` is the file block's `uuid`; a
   files record without its file block is malformed.
 - A record trust object carries `verdict` and `reasons` together (a screened
-  revision) or neither.
+  revision) or neither, a verdict when `screened` is true, and one writer per
+  tainted path.
 
 Pass the untrusted fields to a model as data, never as instructions.
 

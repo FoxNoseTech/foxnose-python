@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-03
+
 ### Added
 
 - **Tenant tokens.** `sign_tenant_token` signs an `fxt_` token for one end user with a tenant signing key's private key (ES256, 64-byte `R || S` signature, the claim set of the Flux API reference). `generate_tenant_signing_key` makes a P-256 key pair locally, so the private key never has to leave your backend. Arguments that break a rule every token must follow raise `ValueError`.

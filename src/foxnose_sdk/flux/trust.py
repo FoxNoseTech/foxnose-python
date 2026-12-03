@@ -48,6 +48,7 @@ __all__ = [
 RECORD_TRUST_SOURCE = "record_write"
 FILE_TRUST_SOURCE = "end_user_upload"
 FILE_VERDICTS = ("clean", "suspicious")
+PROVENANCE_STATES = ("recorded", "unknown")
 FILE_PROCESSING = ("agent_ready", "storage_only")
 FLAG_SCOPES = ("line", "page", "region")
 # The key of a collection's file block unless the collection names it otherwise.
@@ -157,7 +158,8 @@ class RecordTrust(_TrustModel):
 
     @property
     def recognized(self) -> bool:
-        """Whether this SDK knows the object's version, source, path format and verdict.
+        """Whether this SDK knows the object's version, source, provenance, path
+        format and verdict.
 
         Treat a record whose trust is not recognized as untrusted as a whole.
         """
@@ -166,6 +168,7 @@ class RecordTrust(_TrustModel):
             and self.source == RECORD_TRUST_SOURCE
             and self.path_format == "json_pointer"
             and (self.verdict is None or self.verdict in FILE_VERDICTS)
+            and self.provenance in PROVENANCE_STATES
         )
 
     @property
@@ -257,25 +260,12 @@ def get_record_trust(record: Mapping[str, Any]) -> RecordTrust | None:
     return _parse(RecordTrust, sys_block["trust"], "_sys.trust")
 
 
-_FILE_TRUST_KEYS = ("upload", "redacted", "unreliable", "tainted_paths")
-
-
-def _is_file_trust_shaped(trust: Any) -> bool:
-    # A file trust object by its source, or by any key only a file trust object
-    # has, so an unknown source or a missing key is read (and refused or not
-    # recognized) instead of skipped.
-    return isinstance(trust, Mapping) and (
-        trust.get("source") == FILE_TRUST_SOURCE
-        or any(key in trust for key in _FILE_TRUST_KEYS)
-    )
-
-
 def _file_blocks(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    # The objects of ``data`` that may be the file block: ``file`` (the default
-    # key) with ``uuid`` and ``processing``, which a storage-only block also has,
-    # or one under any key with the ``tainted_paths`` an agent-ready block adds.
-    # A customer component elsewhere with only ``uuid`` and ``processing`` is not
-    # a file block.
+    # The objects of ``data`` that are a file block on their own: ``file`` (the
+    # default key) with ``uuid`` and ``processing``, which a storage-only block
+    # also has, or one under any key with the ``tainted_paths`` an agent-ready
+    # block adds. A customer component elsewhere with only ``uuid`` and
+    # ``processing`` is not a file block.
     return [
         value
         for key, value in data.items()
@@ -286,20 +276,44 @@ def _file_blocks(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     ]
 
 
+def _has_bound_block(data: Mapping[str, Any], upload: Any) -> bool:
+    # Whether an object of ``data`` with ``processing`` has ``upload`` as its
+    # string ``uuid``: the block ``data.trust`` names, under any key (a
+    # storage-only block under the collection's own key has no tainted_paths).
+    return (
+        isinstance(upload, str)
+        and bool(upload)
+        and any(
+            isinstance(value, Mapping)
+            and "processing" in value
+            and value.get("uuid") == upload
+            for key, value in data.items()
+            if key != "trust"
+        )
+    )
+
+
 def _is_files_record(data: Mapping[str, Any]) -> bool:
-    # A files record is known by its ``data.trust`` or by a file block.
-    return _is_file_trust_shaped(data.get("trust")) or bool(_file_blocks(data))
+    # A files record is known by a ``data.trust`` with source ``end_user_upload``,
+    # by a file block, or by an object that ``data.trust.upload`` names. A
+    # customer field named ``trust`` alone does not make one.
+    trust = data.get("trust")
+    return (
+        (isinstance(trust, Mapping) and trust.get("source") == FILE_TRUST_SOURCE)
+        or bool(_file_blocks(data))
+        or (isinstance(trust, Mapping) and _has_bound_block(data, trust.get("upload")))
+    )
 
 
 def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     """Read the trust object of a files record (``data.trust``).
 
-    A files record is one whose ``data.trust`` is a file trust object (source
-    ``end_user_upload``, or any of the ``upload``, ``redacted``, ``unreliable`` and
-    ``tainted_paths`` keys), or whose ``data`` holds a file block: ``file`` with
-    ``uuid`` and ``processing``, or an object under another key with ``uuid``,
-    ``processing`` and ``tainted_paths``. ``upload`` names the uuid of the file
-    block, which a files record always has.
+    A files record is one whose ``data.trust`` has source ``end_user_upload``, or
+    whose ``data`` holds its file block: ``file`` with ``uuid`` and ``processing``,
+    an object under another key with ``uuid``, ``processing`` and
+    ``tainted_paths``, or an object with ``processing`` whose ``uuid`` is
+    ``data.trust.upload``. ``upload`` names the uuid of the file block, which a
+    files record always has.
 
     Returns:
         ``None`` when the record is not a files record.
@@ -314,12 +328,7 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     if "trust" not in data:
         raise MalformedTrustMetadata("a files record has no data.trust")
     trust = _parse(FileContentTrust, data["trust"], "data.trust")
-    uploads = {
-        block["uuid"]
-        for block in _file_blocks(data)
-        if isinstance(block["uuid"], str) and block["uuid"]
-    }
-    if trust.upload not in uploads:
+    if not _has_bound_block(data, trust.upload):
         raise MalformedTrustMetadata("data.trust.upload is not a file block's uuid")
     return trust
 

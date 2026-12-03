@@ -160,8 +160,8 @@ if trust is not None:
   or the API may not deliver it.
 - Trust metadata that is present but malformed, or missing a field the server
   always sends, raises `MalformedTrustMetadata`.
-- An object whose `version`, `source` (or, for a file, `verdict` or `processing`)
-  this SDK does not know (`trust.recognized` is `False`) makes
+- An object whose `version`, `source`, `provenance` or `verdict` (or, for a file,
+  `processing`) this SDK does not know (`trust.recognized` is `False`) makes
   `get_untrusted_fields` return every field of `data`.
 - `get_file_trust` reads a files record's `FileContentTrust`: `upload`, `verdict`,
   `reasons`, `processing`, `redacted` and `unreliable` regions, and `tainted_paths`.
@@ -169,11 +169,11 @@ if trust is not None:
   `[x0, y0, x1, y1]` fractions of the page, and a flag's `scope` is `line`, `page`
   or `region`. The file block's key is the
   collection's own (`file` by default); a record counts as a files record when
-  `data` holds a file block (`file` with `uuid` and `processing`, or an object
-  under another key with `uuid`, `processing` and `tainted_paths`), or a `trust`
-  object with source `end_user_upload` or any of the `upload`, `redacted`,
-  `unreliable` and `tainted_paths` keys. `upload` is the file block's `uuid`; a
-  files record without its file block is malformed.
+  `data` holds a file block (`file` with `uuid` and `processing`, an object under
+  another key with `uuid`, `processing` and `tainted_paths`, or an object with
+  `processing` whose `uuid` is `data.trust.upload`), or a `trust` object with
+  source `end_user_upload`. `upload` is the file block's `uuid`; a files record
+  without its file block is malformed.
 - A record trust object carries `verdict` and `reasons` together (a screened
   revision) or neither, a verdict when `screened` is true, and one writer per
   tainted path.

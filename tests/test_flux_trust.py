@@ -308,19 +308,83 @@ def test_a_file_trust_object_with_an_unknown_source_is_read_not_skipped():
 
 @pytest.mark.parametrize("key", ["upload", "verdict", "tainted_paths", "redacted"])
 def test_a_truncated_file_trust_object_with_an_unknown_source_is_refused(key):
-    # no file block, an unknown source and a missing key: still read, and refused
+    # the file block makes it a files record: an unknown source and a missing key
+    # are read, and refused
     trust = _without({**FILE_TRUST, "source": "future_source"}, key)
-    for data in (
-        {"trust": trust, "body": "x"},
-        {**FILE_RECORD["data"], "trust": trust},
-    ):
-        with pytest.raises(MalformedTrustMetadata):
-            get_file_trust({"data": data})
-        with pytest.raises(MalformedTrustMetadata):
-            get_untrusted_fields({"data": data})
+    data = {**FILE_RECORD["data"], "trust": trust}
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": data})
+    with pytest.raises(MalformedTrustMetadata):
+        get_untrusted_fields({"data": data})
     for source in (None, 5, ["end_user_upload"]):
+        bad = {**FILE_RECORD["data"], "trust": {**FILE_TRUST, "source": source}}
         with pytest.raises(MalformedTrustMetadata):
-            get_file_trust({"data": {"trust": {**FILE_TRUST, "source": source}}})
+            get_file_trust({"data": bad})
+
+
+@pytest.mark.parametrize(
+    "trust",
+    [
+        {"tainted_paths": ["/body"]},
+        {"redacted": True, "unreliable": "sometimes"},
+        {"upload": "u-1", "note": "x"},
+        {**FILE_TRUST, "source": "future_source"},
+    ],
+    ids=str,
+)
+def test_a_customer_trust_field_is_not_file_trust(trust):
+    # without the source end_user_upload or a file block, a field named
+    # "trust" is the customer's own data, whatever keys it has
+    record = {"data": {"trust": trust, "body": "x"}}
+    assert get_file_trust(record) is None
+    assert get_untrusted_fields(record) == []
+    # a customer component that does not carry upload as its uuid binds nothing
+    other = {"data": {**record["data"], "asset": {"uuid": "c-1", "processing": "x"}}}
+    assert get_file_trust(other) is None
+
+
+def test_a_storage_only_block_under_the_collections_own_key_binds_its_upload():
+    # Flux strips tainted_paths from a storage-only block, under any key
+    block = {"uuid": "9b1e5c3a", "processing": "storage_only", "size": 10}
+    trust = {**FILE_TRUST, "processing": "storage_only", "redacted": []}
+    trust |= {"unreliable": [], "tainted_paths": ["scan.original_filename"]}
+    data = {"scan": block, "trust": trust, "label": "x"}
+    assert get_file_trust({"data": data}).tainted_fields == ["scan"]
+    assert get_untrusted_fields({"data": data}) == ["scan"]
+    # the same block under another uuid: data.trust names no block, malformed
+    for uuid in ("other", 123, ""):
+        moved = {**data, "scan": {**block, "uuid": uuid}}
+        trust_bad = {**trust, "source": "future_source"}
+        with pytest.raises(MalformedTrustMetadata):
+            get_file_trust({"data": moved})
+        # with an unknown source and no block it names, it is not a files record
+        assert get_file_trust({"data": {**moved, "trust": trust_bad}}) is None
+
+
+def test_a_bound_block_under_the_collections_own_key_marks_a_files_record():
+    # an unknown source is still read when the block it names is there
+    block = {"uuid": "9b1e5c3a", "processing": "storage_only"}
+    trust = {**FILE_TRUST, "source": "future_source"}
+    data = {"scan": block, "trust": trust, "label": "x"}
+    assert not get_file_trust({"data": data}).recognized
+    assert get_untrusted_fields({"data": data}) == ["label", "scan", "trust"]
+    # an object without processing is not a file block, whatever its uuid
+    bare = {"scan": {"uuid": "9b1e5c3a"}, "trust": FILE_TRUST}
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": bare})
+    # data.trust does not name itself
+    alone = {"trust": {**FILE_TRUST, "uuid": FILE_TRUST["upload"]}}
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": alone})
+
+
+@pytest.mark.parametrize("provenance", ["recored", "", "RECORDED"])
+def test_an_unknown_provenance_is_not_recognized(provenance):
+    record = _with(provenance=provenance)
+    assert not get_record_trust(record).recognized
+    assert get_untrusted_fields(record) == ["a/b", "body", "subject"]
+    for known in ("recorded", "unknown"):
+        assert get_record_trust(_with(provenance=known)).recognized
 
 
 def test_unrecognized_trust_lists_only_real_fields():

@@ -2065,15 +2065,17 @@ class RevisionGuardrails(_GuardrailsModel):
 
     ``review`` and ``provenance`` are ``None`` for a revision without them.
     ``provenance`` keeps the API's shape (``writers``, ``writers_truncated``,
-    ``declared_fields``, ``origins``, ``tainted_paths``).
+    ``declared_fields``, ``origins``, ``tainted_paths``). ``untrusted_fields`` and
+    ``needs_review`` are always sent; a view without one, or with ``null``, does not
+    validate.
     """
 
     review: GuardrailsReview | None = None
     provenance: dict[str, Any] | None = None
     findings: list[GuardrailsFinding] = []
     why: list[GuardrailsWhy] = []
-    untrusted_fields: list[GuardrailsUntrustedField] = []
-    needs_review: bool = False
+    untrusted_fields: list[GuardrailsUntrustedField]
+    needs_review: StrictBool
 
 
 class MarkReviewedResult(_GuardrailsModel):

@@ -1161,6 +1161,21 @@ def test_a_summary_without_a_security_field_does_not_validate(model, summary, ke
     model.model_validate({k: v for k, v in summary.items() if k != "verdict"})
 
 
+@pytest.mark.parametrize("key", ["needs_review", "untrusted_fields"])
+def test_a_revision_view_without_a_security_field_does_not_validate(key):
+    # a truncated view must not read as "no review needed"
+    with pytest.raises(ValidationError):
+        RevisionGuardrails.model_validate(
+            {k: v for k, v in TEAM_VIEW.items() if k != key}
+        )
+    with pytest.raises(ValidationError):
+        RevisionGuardrails.model_validate({**TEAM_VIEW, key: None})
+    if key == "needs_review":
+        for wrong in ("false", 0, 1):
+            with pytest.raises(ValidationError):
+                RevisionGuardrails.model_validate({**TEAM_VIEW, key: wrong})
+
+
 def test_sync_and_async_clients_have_the_same_new_methods():
     names = [
         "list_tenant_signing_keys",

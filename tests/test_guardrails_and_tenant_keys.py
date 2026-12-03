@@ -735,6 +735,9 @@ def _never(request):  # pragma: no cover - the call must not reach the wire
     raise AssertionError("sent")
 
 
+# An offset Python allows and core does not read: +00:00:30.
+SECONDS_OFFSET = timezone(timedelta(seconds=30))
+
 # Shaped like a timestamp, but no such date, time or offset (core refuses them).
 IMPOSSIBLE_TIMESTAMPS = [
     "2026-13-01T10:00:00Z",
@@ -832,6 +835,18 @@ IMPOSSIBLE_TIMESTAMPS = [
                 KID, sub="u", before=datetime(2026, 12, 1)
             ),
             "timezone-aware",
+        ),
+        (
+            lambda c: c.update_tenant_signing_key(
+                KID, not_before=datetime(2030, 1, 1, tzinfo=SECONDS_OFFSET)
+            ),
+            "whole minutes",
+        ),
+        (
+            lambda c: c.add_tenant_token_revocation(
+                KID, sub="u", before=datetime(2030, 1, 1, tzinfo=SECONDS_OFFSET)
+            ),
+            "whole minutes",
         ),
         (lambda c: c.reject_held_revisions(COL, []), "1 to 50"),
         (
@@ -963,11 +978,14 @@ UNREADABLE_BODIES = [
     f'{{"kid": "{KID}", "private_key": "{PRIVATE}", '.encode(),
     f'"{PRIVATE}"'.encode(),
     f'["{PRIVATE}"]'.encode(),
+    f'{{"kid": "{KID}", "private_key": "{PRIVATE}'.encode() + b'\xff"}',
 ]
 
 
 @both
-@pytest.mark.parametrize("body", UNREADABLE_BODIES, ids=["truncated", "string", "list"])
+@pytest.mark.parametrize(
+    "body", UNREADABLE_BODIES, ids=["truncated", "string", "list", "invalid-utf8"]
+)
 async def test_an_unreadable_create_response_does_not_carry_the_private_key(
     is_async, body
 ):

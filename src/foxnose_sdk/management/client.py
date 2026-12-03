@@ -333,7 +333,11 @@ def _cutoff(value: datetime | str, name: str, *, allow_now: bool) -> str:
     if isinstance(value, datetime):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError(f"{name} must be timezone-aware")
-        return value.isoformat()
+        text = value.isoformat()
+        # An offset with seconds (``+00:00:30``) is not one the server reads.
+        if not _is_timestamp_with_offset(text):
+            raise ValueError(f"{name} must have a UTC offset in whole minutes")
+        return text
     if not isinstance(value, str):
         raise TypeError(f"{name} must be a datetime or a string")
     if allow_now and value == "now":

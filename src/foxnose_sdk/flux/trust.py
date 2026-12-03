@@ -23,6 +23,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     AfterValidator,
+    Field,
     StrictBool,
     StrictFloat,
     StrictInt,
@@ -45,19 +46,28 @@ __all__ = [
 
 RECORD_TRUST_SOURCE = "record_write"
 FILE_TRUST_SOURCE = "end_user_upload"
+FILE_VERDICTS = ("clean", "suspicious")
+FILE_PROCESSING = ("agent_ready", "storage_only")
+# The key of a collection's file block unless the collection names it otherwise.
+DEFAULT_FILE_BLOCK_KEY = "file"
 
 # A top-level JSON Pointer (RFC 6901): "/" then a token where "~" is only "~0" or "~1".
 _TOP_LEVEL_POINTER = re.compile(r"/(?:[^/~]|~[01])*")
 
 
-def _finite(value: float) -> float:
-    if not math.isfinite(value):
-        raise ValueError("not a finite number")
+def _fraction(value: float) -> float:
+    if not math.isfinite(value) or not 0 <= value <= 1:
+        raise ValueError("not a fraction of the page")
     return value
 
 
-# A box coordinate: an int or a float, never a bool, a string or inf/nan.
-_Coordinate = Annotated[Union[StrictInt, StrictFloat], AfterValidator(_finite)]
+# A box coordinate: a fraction of the page width or height, as an int or a float,
+# never a bool, a string or inf/nan.
+_Coordinate = Annotated[Union[StrictInt, StrictFloat], AfterValidator(_fraction)]
+# A box: [x0, y0, x1, y1].
+_Box = Annotated[List[_Coordinate], Field(min_length=4, max_length=4)]
+_Page = Annotated[StrictInt, Field(ge=1)]
+_Line = Annotated[StrictInt, Field(ge=0)]
 
 
 class MalformedTrustMetadata(ValueError):
@@ -109,7 +119,7 @@ class RecordTrust(_TrustModel):
     screened: StrictBool
     verdict: StrictStr | None = None
     reasons: list[StrictStr] | None = None
-    path_format: StrictStr | None = None
+    path_format: StrictStr
     tainted_paths: list[StrictStr]
     writers: dict[StrictStr, StrictStr]
     sources: dict[StrictStr, StrictStr]
@@ -139,16 +149,16 @@ class RecordTrust(_TrustModel):
 class FileRegion(_TrustModel):
     """A region withheld from a page's text and painted over in its image."""
 
-    page: StrictInt
+    page: _Page
     reason: StrictStr
-    boxes: List[List[_Coordinate]]
+    boxes: List[_Box]
 
 
 class FileContentFlag(FileRegion):
     """Delivered text that is flagged as unreliable."""
 
     scope: StrictStr | None
-    lines: list[StrictInt]
+    lines: List[_Line]
 
 
 class FileContentTrust(_TrustModel):
@@ -171,8 +181,13 @@ class FileContentTrust(_TrustModel):
 
     @property
     def recognized(self) -> bool:
-        """Whether this SDK knows the object's version and source."""
-        return self.version == 1 and self.source == FILE_TRUST_SOURCE
+        """Whether this SDK knows the object's version, source, verdict and processing."""
+        return (
+            self.version == 1
+            and self.source == FILE_TRUST_SOURCE
+            and self.verdict in FILE_VERDICTS
+            and self.processing in FILE_PROCESSING
+        )
 
     @property
     def tainted_fields(self) -> list[str]:
@@ -219,18 +234,25 @@ def _is_file_trust_shaped(trust: Any) -> bool:
     )
 
 
+def _file_blocks(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    # The objects of ``data`` that may be the file block: ``file`` (the default
+    # key) with ``uuid`` and ``processing``, which a storage-only block also has,
+    # or one under any key with the ``tainted_paths`` an agent-ready block adds.
+    # A customer component elsewhere with only ``uuid`` and ``processing`` is not
+    # a file block.
+    return [
+        value
+        for key, value in data.items()
+        if isinstance(value, Mapping)
+        and "uuid" in value
+        and "processing" in value
+        and (key == DEFAULT_FILE_BLOCK_KEY or "tainted_paths" in value)
+    ]
+
+
 def _is_files_record(data: Mapping[str, Any]) -> bool:
-    # A files record is known by its ``data.trust``, or by its file block: under
-    # the collection's own key (``file`` by default), with the keys the upload
-    # pipeline writes (``uuid``, ``processing``, ``tainted_paths``). A customer
-    # component with only some of them is not a file block.
-    if _is_file_trust_shaped(data.get("trust")):
-        return True
-    return any(
-        isinstance(value, Mapping)
-        and all(key in value for key in ("uuid", "processing", "tainted_paths"))
-        for value in data.values()
-    )
+    # A files record is known by its ``data.trust`` or by a file block.
+    return _is_file_trust_shaped(data.get("trust")) or bool(_file_blocks(data))
 
 
 def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
@@ -238,8 +260,9 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
 
     A files record is one whose ``data.trust`` is a file trust object (source
     ``end_user_upload``, or the ``upload``, ``verdict`` and ``tainted_paths`` keys),
-    or whose ``data`` holds a file block under the collection's own key (an object
-    with ``uuid``, ``processing`` and ``tainted_paths``).
+    or whose ``data`` holds a file block: ``file`` with ``uuid`` and ``processing``,
+    or an object under another key with ``uuid``, ``processing`` and
+    ``tainted_paths``. ``upload`` names the uuid of the file block.
 
     Returns:
         ``None`` when the record is not a files record.
@@ -253,7 +276,11 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
         return None
     if "trust" not in data:
         raise MalformedTrustMetadata("a files record has no data.trust")
-    return _parse(FileContentTrust, data["trust"], "data.trust")
+    trust = _parse(FileContentTrust, data["trust"], "data.trust")
+    uploads = {str(block.get("uuid") or "") for block in _file_blocks(data)}
+    if uploads and trust.upload not in uploads:
+        raise MalformedTrustMetadata("data.trust.upload is not the file block's uuid")
+    return trust
 
 
 def get_untrusted_fields(record: Mapping[str, Any]) -> list[str]:

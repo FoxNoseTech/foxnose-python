@@ -171,7 +171,9 @@ class HttpTransport:
             return None
         try:
             return response.json()
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            # A UnicodeDecodeError holds the whole body, which may carry a secret
+            # (a created signing key's private key), so it never propagates.
             return response.text
 
     def _send_with_retries(
@@ -283,7 +285,7 @@ class HttpTransport:
                     message = payload.get("message", message)
                     error_code = payload.get("error_code")
                     detail = payload.get("detail")
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, UnicodeDecodeError):
                 body = response.text
         raise build_api_error(
             message=message or "API request failed",

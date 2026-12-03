@@ -133,10 +133,11 @@ def _with(**changes):
         _with(writers=None),
         _with(sources=None),
         _with(provenance=None),
+        _with(path_format=None),
         *[
             {**RECORD, "_sys": {**RECORD["_sys"], "trust": _without(TRUST, key)}}
             for key in ("version", "source", "provenance", "screened")
-            + ("tainted_paths", "writers", "sources")
+            + ("path_format", "tainted_paths", "writers", "sources")
         ],
         {"_sys": {"trust": None}, "data": {}},
         {"_sys": {"trust": "trusted"}, "data": {}},
@@ -157,7 +158,6 @@ def test_malformed_record_trust_raises(record):
         {"version": 2},
         {"source": "something_new"},
         {"path_format": "dotted"},
-        {"path_format": None},
     ],
 )
 def test_unrecognized_record_trust_taints_every_field(changes):
@@ -204,8 +204,45 @@ def test_a_record_that_is_not_a_files_record_has_no_file_trust():
     ordinary = {"data": {"asset": {"uuid": "c-1", "processing": "done"}, "body": "x"}}
     assert get_file_trust(ordinary) is None
     assert get_untrusted_fields(ordinary) == []
-    ordinary = {"data": {"file": {"uuid": "c-1", "processing": "done"}, "body": "x"}}
-    assert get_file_trust(ordinary) is None
+
+
+def test_a_storage_only_file_block_without_its_trust_is_malformed():
+    # A storage-only block has no tainted_paths; under ``file`` it is still a
+    # file block, so a missing or unreadable data.trust fails closed.
+    block = {
+        "uuid": "9b1e5c3a",
+        "processing": "storage_only",
+        "original_filename": "x.pdf",
+    }
+    for data in (
+        {"file": block, "label": "x"},
+        {"file": block, "trust": "trusted"},
+        {"file": block, "trust": None},
+    ):
+        with pytest.raises(MalformedTrustMetadata):
+            get_file_trust({"data": data})
+        with pytest.raises(MalformedTrustMetadata):
+            get_untrusted_fields({"data": data})
+    trust = {**FILE_TRUST, "processing": "storage_only", "redacted": []}
+    trust |= {"unreliable": [], "tainted_paths": ["file.original_filename"]}
+    assert get_untrusted_fields({"data": {"file": block, "trust": trust}}) == ["file"]
+
+
+@pytest.mark.parametrize("upload", ["", "other-upload", "9B1E5C3A"])
+def test_an_upload_that_is_not_the_file_blocks_uuid_is_malformed(upload):
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": _file_data(upload=upload)})
+    with pytest.raises(MalformedTrustMetadata):
+        get_untrusted_fields({"data": _file_data(upload=upload)})
+
+
+@pytest.mark.parametrize(
+    "changes", [{"verdict": "trusted"}, {"processing": "agent_ready_typo"}]
+)
+def test_an_unknown_verdict_or_processing_is_not_recognized(changes):
+    data = _file_data(**changes)
+    assert not get_file_trust({"data": data}).recognized
+    assert get_untrusted_fields({"data": data}) == sorted(data)
 
 
 def test_a_file_trust_object_with_an_unknown_source_is_read_not_skipped():
@@ -258,6 +295,16 @@ _FLAG = FILE_TRUST["unreliable"][0]
         _file_data(redacted=[{**_REGION, "boxes": [[float("inf")]]}]),
         _file_data(redacted=[{**_REGION, "boxes": [[float("nan")]]}]),
         _file_data(redacted=[{**_REGION, "boxes": [{"secret": 1}]}]),
+        # a box is [x0, y0, x1, y1], each a fraction of the page
+        _file_data(redacted=[{**_REGION, "boxes": [[]]}]),
+        _file_data(redacted=[{**_REGION, "boxes": [[0, 1, 0.5]]}]),
+        _file_data(redacted=[{**_REGION, "boxes": [[0, 0, 1, 1, 1]]}]),
+        _file_data(redacted=[{**_REGION, "boxes": [[0, 0, 1, 1.01]]}]),
+        _file_data(unreliable=[{**_FLAG, "boxes": [[-0.1, 0, 1, 1]]}]),
+        # pages count from 1, lines from 0
+        _file_data(redacted=[{**_REGION, "page": 0}]),
+        _file_data(unreliable=[{**_FLAG, "page": -1}]),
+        _file_data(unreliable=[{**_FLAG, "lines": [-1]}]),
     ],
 )
 def test_a_missing_or_malformed_file_trust_field_raises(data):
@@ -372,8 +419,8 @@ def test_provenance_is_sent_next_to_data():
     ]
 
 
-def test_a_missing_path_format_is_not_recognized():
+def test_a_missing_path_format_is_malformed():
     record = copy.deepcopy(RECORD)
     del record["_sys"]["trust"]["path_format"]
-    assert not get_record_trust(record).recognized
-    assert get_untrusted_fields(record) == ["a/b", "body", "subject"]
+    with pytest.raises(MalformedTrustMetadata):
+        get_record_trust(record)

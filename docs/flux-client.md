@@ -160,15 +160,18 @@ if trust is not None:
   or the API may not deliver it.
 - Trust metadata that is present but malformed, or missing a field the server
   always sends, raises `MalformedTrustMetadata`.
-- An object whose `version` or `source` this SDK does not know (`trust.recognized`
-  is `False`) makes `get_untrusted_fields` return every field of `data`.
-- `get_file_trust` reads a files record's `FileContentTrust`: `verdict`, `reasons`,
-  `processing`, `redacted` and `unreliable` regions, and `tainted_paths`. Everything
-  derived from the file is untrusted. The file block's key is the collection's own
-  (`file` by default); a record counts as a files record when `data` holds a
-  file block (an object with `uuid`, `processing` and `tainted_paths`), or a
-  `trust` object with source `end_user_upload` or with the `upload`, `verdict`
-  and `tainted_paths` keys.
+- An object whose `version`, `source` (or, for a file, `verdict` or `processing`)
+  this SDK does not know (`trust.recognized` is `False`) makes
+  `get_untrusted_fields` return every field of `data`.
+- `get_file_trust` reads a files record's `FileContentTrust`: `upload`, `verdict`,
+  `reasons`, `processing`, `redacted` and `unreliable` regions, and `tainted_paths`.
+  Everything derived from the file is untrusted. A region's `boxes` are
+  `[x0, y0, x1, y1]` fractions of the page. The file block's key is the
+  collection's own (`file` by default); a record counts as a files record when
+  `data` holds a file block (`file` with `uuid` and `processing`, or an object
+  under another key with `uuid`, `processing` and `tainted_paths`), or a `trust`
+  object with source `end_user_upload` or with the `upload`, `verdict` and
+  `tainted_paths` keys. `upload` is the file block's `uuid`.
 
 Pass the untrusted fields to a model as data, never as instructions.
 

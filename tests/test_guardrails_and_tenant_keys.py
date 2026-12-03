@@ -780,6 +780,37 @@ IMPOSSIBLE_TIMESTAMPS = [
             "exactly one",
         ),
         (lambda c: c.update_tenant_signing_key(KID), "at least one"),
+        *[
+            (call, "must be an integer")
+            for bad in (True, 1.5, "60", float("nan"))
+            for call in (
+                lambda c, b=bad: c.create_tenant_signing_key(
+                    parent_key="p",
+                    anchor_collections=[COL],
+                    apis={},
+                    generate=True,
+                    max_ttl_seconds=b,
+                ),
+                lambda c, b=bad: c.create_tenant_signing_key(
+                    parent_key="p",
+                    anchor_collections=[COL],
+                    apis={},
+                    generate=True,
+                    max_anchors=b,
+                ),
+                lambda c, b=bad: c.create_tenant_signing_key(
+                    parent_key="p",
+                    anchor_collections=[COL],
+                    apis={},
+                    generate=True,
+                    limits={"rpm_per_subject": b},
+                ),
+                lambda c, b=bad: c.update_tenant_signing_key(
+                    KID, limits={"uploads_per_subject_per_hour": b}
+                ),
+                lambda c, b=bad: c.update_tenant_limits(rpm_per_anchor=b),
+            )
+        ],
         (
             lambda c: c.update_tenant_signing_key(
                 KID, not_before=datetime(2026, 12, 1)

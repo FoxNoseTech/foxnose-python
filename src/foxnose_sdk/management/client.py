@@ -243,6 +243,18 @@ APIRef = Union[str, APIInfo]
 _UNSET: Any = object()
 
 
+def _exact_int(value: Any, name: str) -> Any:
+    """``value`` when it is ``None`` or an int (never a bool); otherwise raise."""
+    if value is not None and (type(value) is not int):
+        raise ValueError(f"{name} must be an integer or None")
+    return value
+
+
+def _limit_values(limits: Mapping[str, Any], name: str) -> dict[str, Any]:
+    """Per-key limits, each an integer or ``None``."""
+    return {key: _exact_int(value, f"{name}.{key}") for key, value in limits.items()}
+
+
 def _signing_key_body(
     *,
     parent_key: FluxAPIKeyRef,
@@ -274,11 +286,11 @@ def _signing_key_body(
     if shared_read is not None:
         body["shared_read"] = [_resolve_key(c) for c in shared_read]
     if max_ttl_seconds is not None:
-        body["max_ttl_seconds"] = max_ttl_seconds
+        body["max_ttl_seconds"] = _exact_int(max_ttl_seconds, "max_ttl_seconds")
     if max_anchors is not None:
-        body["max_anchors"] = max_anchors
+        body["max_anchors"] = _exact_int(max_anchors, "max_anchors")
     if limits is not None:
-        body["limits"] = dict(limits)
+        body["limits"] = _limit_values(limits, "limits")
     if description is not None:
         body["description"] = description
     return body
@@ -357,7 +369,7 @@ def _signing_key_patch_body(
     if description is not _UNSET:
         body["description"] = description
     if limits is not _UNSET:
-        body["limits"] = None if limits is None else dict(limits)
+        body["limits"] = None if limits is None else _limit_values(limits, "limits")
     if not_before is not _UNSET:
         body["not_before"] = _cutoff(not_before, "not_before", allow_now=True)
     if not body:
@@ -4079,11 +4091,14 @@ class ManagementClient(_ManagementPathsMixin):
             rpm_per_anchor: Requests per minute for one owner record.
             uploads_per_subject_per_hour: Upload starts per hour for one end user.
         """
-        body = {
-            "rpm_per_subject": rpm_per_subject,
-            "rpm_per_anchor": rpm_per_anchor,
-            "uploads_per_subject_per_hour": uploads_per_subject_per_hour,
-        }
+        body = _limit_values(
+            {
+                "rpm_per_subject": rpm_per_subject,
+                "rpm_per_anchor": rpm_per_anchor,
+                "uploads_per_subject_per_hour": uploads_per_subject_per_hour,
+            },
+            "limits",
+        )
         data = self.request("PUT", f"{self._tenant_limits_root()}/", json_body=body)
         return TenantLimits.model_validate(data)
 
@@ -7124,11 +7139,14 @@ class AsyncManagementClient(_ManagementPathsMixin):
             rpm_per_anchor: Requests per minute for one owner record.
             uploads_per_subject_per_hour: Upload starts per hour for one end user.
         """
-        body = {
-            "rpm_per_subject": rpm_per_subject,
-            "rpm_per_anchor": rpm_per_anchor,
-            "uploads_per_subject_per_hour": uploads_per_subject_per_hour,
-        }
+        body = _limit_values(
+            {
+                "rpm_per_subject": rpm_per_subject,
+                "rpm_per_anchor": rpm_per_anchor,
+                "uploads_per_subject_per_hour": uploads_per_subject_per_hour,
+            },
+            "limits",
+        )
         data = await self.request(
             "PUT", f"{self._tenant_limits_root()}/", json_body=body
         )

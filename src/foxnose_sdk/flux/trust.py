@@ -17,13 +17,14 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping
-from typing import Annotated, Any, List, Union
+from typing import Annotated, Any, List, Literal, Union
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     AfterValidator,
     Field,
+    model_validator,
     StrictBool,
     StrictFloat,
     StrictInt,
@@ -48,6 +49,7 @@ RECORD_TRUST_SOURCE = "record_write"
 FILE_TRUST_SOURCE = "end_user_upload"
 FILE_VERDICTS = ("clean", "suspicious")
 FILE_PROCESSING = ("agent_ready", "storage_only")
+FLAG_SCOPES = ("line", "page", "region")
 # The key of a collection's file block unless the collection names it otherwise.
 DEFAULT_FILE_BLOCK_KEY = "file"
 
@@ -64,8 +66,18 @@ def _fraction(value: float) -> float:
 # A box coordinate: a fraction of the page width or height, as an int or a float,
 # never a bool, a string or inf/nan.
 _Coordinate = Annotated[Union[StrictInt, StrictFloat], AfterValidator(_fraction)]
-# A box: [x0, y0, x1, y1].
-_Box = Annotated[List[_Coordinate], Field(min_length=4, max_length=4)]
+
+
+def _ordered(box: List[float]) -> List[float]:
+    if box[0] > box[2] or box[1] > box[3]:
+        raise ValueError("not an [x0, y0, x1, y1] box")
+    return box
+
+
+# A box: [x0, y0, x1, y1], with x0 <= x1 and y0 <= y1.
+_Box = Annotated[
+    List[_Coordinate], Field(min_length=4, max_length=4), AfterValidator(_ordered)
+]
 _Page = Annotated[StrictInt, Field(ge=1)]
 _Line = Annotated[StrictInt, Field(ge=0)]
 
@@ -124,6 +136,13 @@ class RecordTrust(_TrustModel):
     writers: dict[StrictStr, StrictStr]
     sources: dict[StrictStr, StrictStr]
 
+    @model_validator(mode="after")
+    def _verdict_with_reasons(self) -> RecordTrust:
+        # A screened revision carries both; one without the other is truncated.
+        if (self.verdict is None) != (self.reasons is None):
+            raise ValueError("verdict and reasons come together")
+        return self
+
     @property
     def recognized(self) -> bool:
         """Whether this SDK knows the object's version and source.
@@ -157,7 +176,7 @@ class FileRegion(_TrustModel):
 class FileContentFlag(FileRegion):
     """Delivered text that is flagged as unreliable."""
 
-    scope: StrictStr | None
+    scope: Literal["line", "page", "region"] | None
     lines: List[_Line]
 
 
@@ -225,12 +244,16 @@ def get_record_trust(record: Mapping[str, Any]) -> RecordTrust | None:
     return _parse(RecordTrust, sys_block["trust"], "_sys.trust")
 
 
+_FILE_TRUST_KEYS = ("upload", "redacted", "unreliable", "tainted_paths")
+
+
 def _is_file_trust_shaped(trust: Any) -> bool:
-    # A file trust object by its source, or by the keys only a file trust object
-    # has, so an unknown source is read (and not recognized) instead of skipped.
+    # A file trust object by its source, or by any key only a file trust object
+    # has, so an unknown source or a missing key is read (and refused or not
+    # recognized) instead of skipped.
     return isinstance(trust, Mapping) and (
         trust.get("source") == FILE_TRUST_SOURCE
-        or all(key in trust for key in ("upload", "verdict", "tainted_paths"))
+        or any(key in trust for key in _FILE_TRUST_KEYS)
     )
 
 
@@ -259,10 +282,11 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
     """Read the trust object of a files record (``data.trust``).
 
     A files record is one whose ``data.trust`` is a file trust object (source
-    ``end_user_upload``, or the ``upload``, ``verdict`` and ``tainted_paths`` keys),
-    or whose ``data`` holds a file block: ``file`` with ``uuid`` and ``processing``,
-    or an object under another key with ``uuid``, ``processing`` and
-    ``tainted_paths``. ``upload`` names the uuid of the file block.
+    ``end_user_upload``, or any of the ``upload``, ``redacted``, ``unreliable`` and
+    ``tainted_paths`` keys), or whose ``data`` holds a file block: ``file`` with
+    ``uuid`` and ``processing``, or an object under another key with ``uuid``,
+    ``processing`` and ``tainted_paths``. ``upload`` names the uuid of the file
+    block, which a files record always has.
 
     Returns:
         ``None`` when the record is not a files record.
@@ -278,8 +302,8 @@ def get_file_trust(record: Mapping[str, Any]) -> FileContentTrust | None:
         raise MalformedTrustMetadata("a files record has no data.trust")
     trust = _parse(FileContentTrust, data["trust"], "data.trust")
     uploads = {str(block.get("uuid") or "") for block in _file_blocks(data)}
-    if uploads and trust.upload not in uploads:
-        raise MalformedTrustMetadata("data.trust.upload is not the file block's uuid")
+    if trust.upload not in uploads:
+        raise MalformedTrustMetadata("data.trust.upload is not a file block's uuid")
     return trust
 
 

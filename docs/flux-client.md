@@ -166,12 +166,16 @@ if trust is not None:
 - `get_file_trust` reads a files record's `FileContentTrust`: `upload`, `verdict`,
   `reasons`, `processing`, `redacted` and `unreliable` regions, and `tainted_paths`.
   Everything derived from the file is untrusted. A region's `boxes` are
-  `[x0, y0, x1, y1]` fractions of the page. The file block's key is the
+  `[x0, y0, x1, y1]` fractions of the page, and a flag's `scope` is `line`, `page`
+  or `region`. The file block's key is the
   collection's own (`file` by default); a record counts as a files record when
   `data` holds a file block (`file` with `uuid` and `processing`, or an object
   under another key with `uuid`, `processing` and `tainted_paths`), or a `trust`
-  object with source `end_user_upload` or with the `upload`, `verdict` and
-  `tainted_paths` keys. `upload` is the file block's `uuid`.
+  object with source `end_user_upload` or any of the `upload`, `redacted`,
+  `unreliable` and `tainted_paths` keys. `upload` is the file block's `uuid`; a
+  files record without its file block is malformed.
+- A record trust object carries `verdict` and `reasons` together (a screened
+  revision) or neither.
 
 Pass the untrusted fields to a model as data, never as instructions.
 

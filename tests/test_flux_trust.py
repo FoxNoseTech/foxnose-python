@@ -94,6 +94,16 @@ def test_absent_trust_is_none():
     assert get_untrusted_fields({"_sys": {"key": "k"}, "data": {"x": 1}}) == []
 
 
+@pytest.mark.parametrize("missing", ["verdict", "reasons"])
+def test_a_verdict_without_reasons_or_reasons_without_a_verdict_is_malformed(missing):
+    for record in (
+        {**RECORD, "_sys": {**RECORD["_sys"], "trust": _without(TRUST, missing)}},
+        _with(**{missing: None}),
+    ):
+        with pytest.raises(MalformedTrustMetadata):
+            get_record_trust(record)
+
+
 def test_provenance_mode_object_without_verdict():
     trust = {k: v for k, v in TRUST.items() if k not in ("verdict", "reasons")}
     parsed = get_record_trust(
@@ -192,8 +202,10 @@ def test_a_file_block_under_the_collections_own_key_is_a_files_record():
     # a file block without its trust object is malformed, not trusted
     with pytest.raises(MalformedTrustMetadata):
         get_file_trust({"data": {"scan": data["scan"], "content": []}})
-    # data.trust from the upload pipeline marks a files record on its own
-    assert get_file_trust({"data": {"trust": trust}}).verdict == "clean"
+    # data.trust marks a files record on its own; without its file block it is
+    # malformed (upload names a block that is not there)
+    with pytest.raises(MalformedTrustMetadata):
+        get_file_trust({"data": {"trust": trust}})
 
 
 def test_a_record_that_is_not_a_files_record_has_no_file_trust():
@@ -246,11 +258,29 @@ def test_an_unknown_verdict_or_processing_is_not_recognized(changes):
 
 
 def test_a_file_trust_object_with_an_unknown_source_is_read_not_skipped():
-    # trust-only projection: no file block, a source this SDK does not know
-    data = {"trust": {**FILE_TRUST, "source": "future_source"}, "body": "x"}
+    # a source this SDK does not know
+    data = {
+        "file": FILE_RECORD["data"]["file"],
+        "trust": {**FILE_TRUST, "source": "future_source"},
+        "body": "x",
+    }
     trust = get_file_trust({"data": data})
     assert trust is not None and not trust.recognized
-    assert get_untrusted_fields({"data": data}) == ["body", "trust"]
+    assert get_untrusted_fields({"data": data}) == ["body", "file", "trust"]
+
+
+@pytest.mark.parametrize("key", ["upload", "verdict", "tainted_paths", "redacted"])
+def test_a_truncated_file_trust_object_with_an_unknown_source_is_refused(key):
+    # no file block, an unknown source and a missing key: still read, and refused
+    trust = _without({**FILE_TRUST, "source": "future_source"}, key)
+    for data in (
+        {"trust": trust, "body": "x"},
+        {**FILE_RECORD["data"], "trust": trust},
+    ):
+        with pytest.raises(MalformedTrustMetadata):
+            get_file_trust({"data": data})
+        with pytest.raises(MalformedTrustMetadata):
+            get_untrusted_fields({"data": data})
     for source in (None, 5, ["end_user_upload"]):
         with pytest.raises(MalformedTrustMetadata):
             get_file_trust({"data": {"trust": {**FILE_TRUST, "source": source}}})
@@ -305,6 +335,11 @@ _FLAG = FILE_TRUST["unreliable"][0]
         _file_data(redacted=[{**_REGION, "page": 0}]),
         _file_data(unreliable=[{**_FLAG, "page": -1}]),
         _file_data(unreliable=[{**_FLAG, "lines": [-1]}]),
+        # x0 <= x1 and y0 <= y1
+        _file_data(redacted=[{**_REGION, "boxes": [[0.9, 0.1, 0.1, 0.2]]}]),
+        _file_data(unreliable=[{**_FLAG, "boxes": [[0.1, 0.9, 0.2, 0.1]]}]),
+        # scope is line, page or region (or null)
+        _file_data(unreliable=[{**_FLAG, "scope": "not-a-scope"}]),
     ],
 )
 def test_a_missing_or_malformed_file_trust_field_raises(data):
@@ -315,6 +350,12 @@ def test_a_missing_or_malformed_file_trust_field_raises(data):
 def test_box_coordinates_may_be_ints_or_floats():
     data = _file_data(redacted=[{**_REGION, "boxes": [[0, 0.5, 1, 1.0]]}])
     assert get_file_trust({"data": data}).redacted[0].boxes == [[0, 0.5, 1, 1.0]]
+    # a zero-width box and a page-scope flag with a line (core writes both)
+    flag = {**_FLAG, "scope": "page", "lines": [0], "boxes": [[0.5, 0, 0.5, 1]]}
+    assert (
+        get_file_trust({"data": _file_data(unreliable=[flag])}).unreliable[0].scope
+        == "page"
+    )
     data = _file_data(unreliable=[{**_FLAG, "scope": None}])
     assert get_file_trust({"data": data}).unreliable[0].scope is None
 

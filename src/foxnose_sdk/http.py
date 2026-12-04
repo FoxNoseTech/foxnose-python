@@ -143,6 +143,7 @@ class HttpTransport:
             url=str(request.url),
             path=request.url.raw_path.decode("utf-8"),
             body=request.content,
+            headers=dict(request.headers),
         )
         auth_headers = self._auth.build_headers(request_data)
         if auth_headers:

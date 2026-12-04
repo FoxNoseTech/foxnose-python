@@ -665,6 +665,12 @@ class _ManagementPathsMixin:
         return [EnvironmentSummary.model_validate(item) for item in items]
 
 
+def _management_auth(auth: AuthStrategy) -> AuthStrategy:
+    """Apply the Management API defaults of a strategy that has any."""
+    hook = getattr(auth, "for_management", None)
+    return hook() if callable(hook) else auth
+
+
 class ManagementClient(_ManagementPathsMixin):
     """Synchronous client for the Foxnose Management API."""
 
@@ -687,7 +693,7 @@ class ManagementClient(_ManagementPathsMixin):
             default_headers=default_headers,
         )
         self._transport = HttpTransport(
-            config=config, auth=auth, retry_config=retry_config
+            config=config, auth=_management_auth(auth), retry_config=retry_config
         )
 
     def request(
@@ -4375,7 +4381,7 @@ class AsyncManagementClient(_ManagementPathsMixin):
             default_headers=default_headers,
         )
         self._transport = HttpTransport(
-            config=config, auth=auth, retry_config=retry_config
+            config=config, auth=_management_auth(auth), retry_config=retry_config
         )
 
     async def request(

@@ -194,6 +194,8 @@ PLAN_STATUS_JSON = {
         "from": "2024-01-01T00:00:00Z",
         "to": "2024-02-01T00:00:00Z",
         "transferred": "2024-01-01T00:00:00Z",
+        "file_units_enabled": True,
+        "file_units_allowance": 5000,
         "limits": {
             "units_included": "1000",
             "projects": 10,
@@ -546,6 +548,11 @@ def test_organization_plan_operations():
     plan = client.get_organization_plan(ORG_KEY)
     assert plan.active_plan.code == "standard"
     assert plan.active_plan.limits.projects == 10
+    assert plan.active_plan.file_units_enabled is True
+    assert plan.active_plan.file_units_allowance == 5000
+    # the next plan carries no period terms
+    assert plan.next_plan.file_units_enabled is None
+    assert plan.next_plan.file_units_allowance is None
 
     updated = client.set_organization_plan(ORG_KEY, "integration_tests")
     assert updated.next_plan.code == "pro"

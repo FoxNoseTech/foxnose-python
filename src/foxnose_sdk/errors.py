@@ -62,8 +62,8 @@ class FilesQuotaExceeded(FoxnoseAPIError):
     """Raised on HTTP 402 ``files_quota_exceeded`` — no file processing units are left.
 
     ``reason`` says what ran out, and the matching link is ``upgrade_url`` or
-    ``raise_cap_url``. A refusal relayed by Flux carries the code only, so these
-    attributes are ``None`` there.
+    ``raise_cap_url``. A refusal to a Flux tenant token carries the code only, so
+    these attributes are ``None`` there.
     """
 
     def __init__(

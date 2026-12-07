@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-07
+
+### Added
+
+- `PlanDetails.file_units_enabled` and `PlanDetails.file_units_allowance`: the file processing terms of the current billing period, on the active plan of `get_organization_plan()`. `file_units_allowance` is `None` when file units are unlimited or not enabled.
+
+### Changed
+
+- `FilesQuotaExceeded` raised by the Flux client now carries `axis`, `reason`, `used_units`, `included_units`, `cap_usd`, `window_resets_at` and `upgrade_url` or `raise_cap_url`, as Flux returns them. A refusal to a tenant token still carries the code only.
+
 ## [0.11.0] - 2026-12-03
 
 ### Added

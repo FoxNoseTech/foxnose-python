@@ -949,18 +949,62 @@ async def test_a_spend_cap_refusal_names_the_cap(is_async):
 
 
 @both
-async def test_a_quota_refusal_relayed_by_flux_carries_the_code_only(is_async):
+async def test_a_quota_refusal_relayed_by_flux_carries_the_quota_fields(is_async):
     body = {
-        "message": "The upload request was refused",
+        "message": "The file processing quota is reached",
+        "error_code": "files_quota_exceeded",
+        "detail": None,
+        "axis": "file_units",
+        "reason": "spend_cap_reached",
+        "used_units": 5000,
+        "included_units": 5000,
+        "cap_usd": 38.0,
+        "window_resets_at": "2027-01-01T00:00:00+00:00",
+        "raise_cap_url": "https://app.foxnose.net/cap",
+    }
+    client = flux_client(lambda _: httpx.Response(402, json=body), is_async=is_async)
+    with pytest.raises(FilesQuotaExceeded) as caught:
+        await run(lambda c: c.create_upload_signature("tickets/tk/attachments"), client)
+    assert caught.value.message == "The file processing quota is reached"
+    assert caught.value.axis == "file_units"
+    assert caught.value.reason == "spend_cap_reached"
+    assert caught.value.used_units == 5000
+    assert caught.value.included_units == 5000
+    assert caught.value.cap_usd == 38.0
+    assert caught.value.window_resets_at == "2027-01-01T00:00:00+00:00"
+    assert caught.value.raise_cap_url == "https://app.foxnose.net/cap"
+    assert caught.value.upgrade_url is None
+
+
+@both
+async def test_a_quota_refusal_to_a_tenant_token_carries_the_code_only(is_async):
+    body = {
+        "message": "The file processing quota is reached",
         "error_code": "files_quota_exceeded",
         "detail": None,
     }
     client = flux_client(lambda _: httpx.Response(402, json=body), is_async=is_async)
     with pytest.raises(FilesQuotaExceeded) as caught:
         await run(lambda c: c.create_upload_signature("tickets/tk/attachments"), client)
-    assert caught.value.message == "The upload request was refused"
+    assert caught.value.message == "The file processing quota is reached"
     assert caught.value.reason is None
     assert caught.value.axis is None
+
+
+@both
+async def test_flux_answers_an_unreadable_quota_with_a_retryable_503(is_async):
+    body = {
+        "message": "The file processing quota could not be read. Retry.",
+        "error_code": "files_quota_unavailable",
+        "detail": None,
+    }
+    client = flux_client(
+        lambda _: httpx.Response(503, json=body, headers={"Retry-After": "5"}),
+        is_async=is_async,
+    )
+    with pytest.raises(FilesQuotaUnavailable) as caught:
+        await run(lambda c: c.create_upload_signature("tickets/tk/attachments"), client)
+    assert caught.value.retry_after == 5
 
 
 @both

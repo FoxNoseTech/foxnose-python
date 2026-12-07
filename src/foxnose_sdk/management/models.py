@@ -654,7 +654,13 @@ class PlanLimits(BaseModel):
 
 
 class PlanDetails(BaseModel):
-    """Plan metadata returned by billing endpoints."""
+    """Plan metadata returned by billing endpoints.
+
+    ``file_units_enabled`` and ``file_units_allowance`` are the file processing
+    terms of the current billing period, set on the active plan only (``None`` on
+    the next plan). ``file_units_allowance`` is the number of file units the period
+    includes; ``None`` means unlimited, or file processing is not enabled.
+    """
 
     code: str
     name: str
@@ -662,6 +668,8 @@ class PlanDetails(BaseModel):
     from_: datetime | None = Field(default=None, alias="from")
     to: datetime | None = Field(default=None, alias="to")
     transferred: str | None = None
+    file_units_enabled: bool | None = None
+    file_units_allowance: int | None = None
     limits: PlanLimits
 
 

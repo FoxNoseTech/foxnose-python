@@ -81,6 +81,25 @@ auth = SecureKeyAuth(
 )
 ```
 
+`SecureKeyAuth` signs with ECDSA P-256 and SHA-256. It has two signature versions, chosen with `signature_version`:
+
+| Version | Header | Covers |
+|---|---|---|
+| `"v2"` | `Authorization: Secure-V2 <public>:<signature>`, `X-Fox-Date`, `X-Fox-Nonce` | Method, path, query, `Content-Type`, `If-Match`, body hash, timestamp and a single-use nonce |
+| `"v1"` | `Authorization: Secure <public>:<signature>`, `Date` | Path, body hash and timestamp |
+
+When `signature_version` is not set, `ManagementClient` and `AsyncManagementClient` use `"v2"`, and `FluxClient` and `AsyncFluxClient` use `"v1"`. Flux accepts `"v1"` only, so `FluxClient` and `AsyncFluxClient` raise `ValueError` when given `signature_version="v2"`. To keep `"v1"` on the Management API, for example against a server that does not accept `Secure-V2` yet, set it explicitly:
+
+```python
+auth = SecureKeyAuth(
+    public_key="YOUR_PUBLIC_KEY",
+    private_key="YOUR_PRIVATE_KEY",
+    signature_version="v1",
+)
+```
+
+Every attempt of a request, including each automatic retry, is signed again with a new timestamp and nonce.
+
 API keys are typically prefixed and can be safely exposed in frontend applications (with appropriate CORS configuration).
 
 ### Creating API Keys

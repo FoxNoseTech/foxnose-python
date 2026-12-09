@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
+### Added
+
+- **`Secure-V2` request signing** for `SecureKeyAuth`. The signature covers the method, path, query string, `Content-Type` and `If-Match` headers, body hash, timestamp and a random nonce, and is sent with `X-Fox-Date` and `X-Fox-Nonce`. A new timestamp, nonce and signature are made for every attempt, retries included. `SecureKeyAuth` takes `signature_version="v1"` or `"v2"`.
+- `RequestData.headers`: the headers a request is sent with, so an auth strategy can sign them.
+
+### Changed
+
+- `ManagementClient` and `AsyncManagementClient` sign with `Secure-V2` when they are given a `SecureKeyAuth` without an explicit `signature_version`. Pass `signature_version="v1"` to keep the earlier scheme. `FluxClient` and `AsyncFluxClient` are unchanged and sign with `v1`.
+- `FluxClient` and `AsyncFluxClient` refuse a `SecureKeyAuth` with `signature_version="v2"` and raise `ValueError`: Flux accepts `v1` only.
+- `SecureKeyAuth` raises `FoxnoseAuthError` when its private key is not an ECDSA P-256 key.
+- A `Secure-V2` request the server would refuse raises `FoxnoseAuthError` before it is sent: a query string with a malformed percent-escape or that is not UTF-8 once decoded, an empty `If-Match` header, or a `nonce_factory` value that is not 22 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`.
+
 ## [0.12.0] - 2026-12-07
 
 ### Added

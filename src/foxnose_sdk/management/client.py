@@ -11,7 +11,7 @@ from urllib.parse import quote
 from pydantic import BaseModel
 
 from .._deprecation import warn_deprecated_method
-from ..auth import AuthStrategy
+from ..auth import AuthStrategy, SecureKeyAuth
 from ..config import FoxnoseConfig, RetryConfig
 from ..http import HttpTransport
 from .models import (
@@ -665,6 +665,11 @@ class _ManagementPathsMixin:
         return [EnvironmentSummary.model_validate(item) for item in items]
 
 
+def _management_auth(auth: AuthStrategy) -> AuthStrategy:
+    """Apply the Management API default signature version to ``SecureKeyAuth``."""
+    return auth.for_management() if isinstance(auth, SecureKeyAuth) else auth
+
+
 class ManagementClient(_ManagementPathsMixin):
     """Synchronous client for the Foxnose Management API."""
 
@@ -687,7 +692,7 @@ class ManagementClient(_ManagementPathsMixin):
             default_headers=default_headers,
         )
         self._transport = HttpTransport(
-            config=config, auth=auth, retry_config=retry_config
+            config=config, auth=_management_auth(auth), retry_config=retry_config
         )
 
     def request(
@@ -4375,7 +4380,7 @@ class AsyncManagementClient(_ManagementPathsMixin):
             default_headers=default_headers,
         )
         self._transport = HttpTransport(
-            config=config, auth=auth, retry_config=retry_config
+            config=config, auth=_management_auth(auth), retry_config=retry_config
         )
 
     async def request(

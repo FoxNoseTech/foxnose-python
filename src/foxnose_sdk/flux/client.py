@@ -4,7 +4,7 @@ import httpx
 from typing import Any, Mapping
 from urllib.parse import quote
 
-from ..auth import AuthStrategy
+from ..auth import AuthStrategy, SecureKeyAuth
 from ..config import FoxnoseConfig, RetryConfig
 from ..http import HttpTransport
 from .models import (
@@ -70,6 +70,11 @@ def _write_body(
     return body
 
 
+def _flux_auth(auth: AuthStrategy) -> AuthStrategy:
+    """Refuse a ``SecureKeyAuth`` pinned to a version Flux does not accept."""
+    return auth.for_flux() if isinstance(auth, SecureKeyAuth) else auth
+
+
 class FluxClient:
     """Synchronous client for Flux delivery APIs."""
 
@@ -84,6 +89,7 @@ class FluxClient:
         default_headers: Mapping[str, str] | None = None,
         verify_ssl: bool = True,
     ) -> None:
+        auth = _flux_auth(auth)
         self.api_prefix = _clean_prefix(api_prefix)
         config = FoxnoseConfig(
             base_url=base_url,
@@ -466,6 +472,7 @@ class AsyncFluxClient:
         default_headers: Mapping[str, str] | None = None,
         verify_ssl: bool = True,
     ) -> None:
+        auth = _flux_auth(auth)
         self.api_prefix = _clean_prefix(api_prefix)
         config = FoxnoseConfig(
             base_url=base_url,

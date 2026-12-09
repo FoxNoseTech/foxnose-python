@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Mapping, Protocol
 
 from ..errors import FoxnoseAuthError
@@ -14,6 +14,7 @@ class RequestData:
     url: str
     path: str
     body: bytes
+    headers: Mapping[str, str] = field(default_factory=dict)
 
 
 class AuthStrategy(Protocol):

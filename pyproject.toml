@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "foxnose-sdk"
 dynamic = ["version"]
-description = "Official Python client for FoxNose Management and Flux APIs"
+description = "Official Python SDK for FoxNose, a hosted database for AI agents with built-in scam checks."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 authors = [{name = "FoxNose"}]
 requires-python = ">=3.9"
-keywords = ["foxnose", "sdk", "api", "rag", "ai", "embeddings", "knowledge-base"]
+keywords = ["foxnose", "ai-agents", "rag", "mcp", "hybrid-search", "vector-search", "prompt-injection", "data-isolation", "sdk"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",

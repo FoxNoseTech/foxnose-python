@@ -11,7 +11,7 @@ from urllib.parse import quote
 from pydantic import BaseModel
 
 from .._deprecation import warn_deprecated_method
-from ..auth import AuthStrategy
+from ..auth import AuthStrategy, SecureKeyAuth
 from ..config import FoxnoseConfig, RetryConfig
 from ..http import HttpTransport
 from .models import (
@@ -666,9 +666,8 @@ class _ManagementPathsMixin:
 
 
 def _management_auth(auth: AuthStrategy) -> AuthStrategy:
-    """Apply the Management API defaults of a strategy that has any."""
-    hook = getattr(auth, "for_management", None)
-    return hook() if callable(hook) else auth
+    """Apply the Management API default signature version to ``SecureKeyAuth``."""
+    return auth.for_management() if isinstance(auth, SecureKeyAuth) else auth
 
 
 class ManagementClient(_ManagementPathsMixin):
